@@ -28,7 +28,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
 
   // localStorage 覆盖：不改包、不重新 apply 就能调参或整体关掉
   //   localStorage.setItem('zcode-expand.accounts', JSON.stringify({enabled:false}))
@@ -38,9 +38,9 @@
   var CONFIG = {
     enabled: true,
     // 弹窗文案（硬编码中文，与备注功能一致，不走 i18n）
-    dialogTitle: '切换 BigModel 账号',
-    dialogHint: '这里列出用 BigModel 方式绑定过的账号。切换只替换登录凭据，不改变当前模型选择。',
-    emptyText: '还没有可用账号。用 BigModel 方式绑定过的账号会自动出现在这里。',
+    dialogTitle: '切换账号',
+    dialogHint: '这里列出浏览器授权登录过的账号。切换只替换登录凭据，不改变当前模型选择。',
+    emptyText: '还没有可用账号。浏览器授权登录过的账号会自动出现在这里。',
     switchConfirmText: '切换后当前登录会立即变成该账号（无需重启）。',
     runningSessionsWarnText: '检测到有正在运行的任务，切换登录可能影响它们，建议等任务结束后再切换。',
     deleteConfirmText: '只删除这条本地快照，不影响当前登录状态。',
@@ -50,6 +50,9 @@
     confirmDeleteLabel: '确认删除',
     switchTimeoutMs: 10000,
     pollIntervalMs: 500,
+    // 切换成功后延迟多久执行官方“刷新”序列：凭据写入、官方会话代际与渲染层
+    // user 状态之间存在竞态，立即刷新会读到旧账号（实测要手动点刷新才生效）。
+    refreshDelayMs: 800,
     // 兜底配色：优先使用应用自身的主题变量，取不到时用这些值
     fallback: {
       surface: '#1f1f22',
@@ -75,6 +78,9 @@
       if (typeof parsed.enabled === 'boolean') CONFIG.enabled = parsed.enabled;
       if (typeof parsed.switchTimeoutMs === 'number' && parsed.switchTimeoutMs > 0) {
         CONFIG.switchTimeoutMs = parsed.switchTimeoutMs;
+      }
+      if (typeof parsed.refreshDelayMs === 'number' && parsed.refreshDelayMs >= 0) {
+        CONFIG.refreshDelayMs = parsed.refreshDelayMs;
       }
       if (typeof parsed.dialogTitle === 'string') CONFIG.dialogTitle = parsed.dialogTitle;
       if (typeof parsed.dialogHint === 'string') CONFIG.dialogHint = parsed.dialogHint;
@@ -146,6 +152,9 @@
     refreshProviders: null,
     refreshPlanSnapshots: null,
     refreshPurchaseToken: null,
+    refreshAccountProfile: null,
+    refreshTeamPlanProducts: null,
+    refreshCodingPlanProducts: null,
     familyDomainOf: null,
     clearCodingPlanWebviewStorage: null,
     boundAt: 0,
@@ -180,17 +189,21 @@
     return refs.settings || null;
   }
 
-  /** 当前已绑定的 BigModel 账号 id（读官方凭据库的 user_info，与快照 id 同源） */
+  /** 当前已登录账号 id（读官方 active_provider + 对应 user_info，与快照 id 同源） */
   async function readCurrentAccountId() {
     var credentials = refs.credentials;
     if (!credentials || typeof credentials.load !== 'function') return null;
     try {
-      var raw = await credentials.load('oauth:bigmodel:user_info');
+      // 4.1.2 中国区登录 provider 为 zai_cn，不能再固定读 oauth:bigmodel:user_info
+      var activeRaw = await credentials.load('oauth:active_provider');
+      var provider = typeof activeRaw === 'string' ? activeRaw.trim() : '';
+      if (!provider) return null;
+      var raw = await credentials.load('oauth:' + provider + ':user_info');
       if (!raw) return null;
       var profile = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (profile && typeof profile.id === 'string' && profile.id) return 'bigmodel:' + profile.id;
+      if (profile && typeof profile.id === 'string' && profile.id) return provider + ':' + profile.id;
     } catch (err) {
-      console.warn('[ZCode-Expand] 读取当前绑定的 BigModel 账号失败：', err);
+      console.warn('[ZCode-Expand] 读取当前登录账号失败：', err);
     }
     return null;
   }
@@ -318,10 +331,16 @@
       console.warn('[ZCode-Expand] 重建渲染层用户态失败：', err);
     }
 
-    // BigModel↔BigModel 不动 providerFamilyDomain；从 Z.ai 切过来才同步家族域
-    if (previousActive && previousActive !== 'bigmodel') {
+    // 同 provider 切换不动 providerFamilyDomain；跨 provider 才同步目标家族域
+    var targetProvider =
+      account && typeof account.provider === 'string' && account.provider
+        ? account.provider
+        : typeof account.id === 'string' && account.id.indexOf(':') > 0
+          ? account.id.slice(0, account.id.indexOf(':'))
+          : 'bigmodel';
+    if (previousActive && previousActive !== targetProvider) {
       try {
-        var domain = typeof refs.familyDomainOf === 'function' ? refs.familyDomainOf('bigmodel') : null;
+        var domain = typeof refs.familyDomainOf === 'function' ? refs.familyDomainOf(targetProvider) : null;
         var settings = refs.settings || {};
         if (typeof domain === 'string' && domain && settings.providerFamilyDomain !== domain) {
           var selections = {};
@@ -344,12 +363,56 @@
       }
     }
 
+    // 按模型设置页「刷新」按钮的序列执行；延迟到官方会话/渲染层状态稳定后再跑，
+    // 立即刷新会读到旧账号（实测手动点刷新才生效）。不 await，避免拖慢切换结果回显。
+    scheduleRefresh();
+  }
+
+  // 延迟刷新序号：连续切换时丢弃过期的刷新任务
+  var refreshSeq = 0;
+
+  /** 与模型设置页「刷新」按钮同序：补关联 → 购买令牌 → provider/团队套餐 → 套餐快照 */
+  async function runOfficialRefresh() {
     try {
-      if (typeof refs.refreshAll === 'function') await refs.refreshAll({});
-      else if (typeof refs.refreshProviders === 'function') await refs.refreshProviders();
+      if (typeof refs.refreshAccountProfile === 'function') await refs.refreshAccountProfile();
     } catch (err) {
-      console.warn('[ZCode-Expand] 切换后刷新 provider 列表失败：', err);
+      console.warn('[ZCode-Expand] 刷新账号关联失败，继续刷新套餐：', err);
     }
+    try {
+      if (typeof refs.refreshPurchaseToken === 'function') await refs.refreshPurchaseToken();
+    } catch (err) {
+      console.warn('[ZCode-Expand] 刷新购买令牌失败：', err);
+    }
+    try {
+      var jobs = [];
+      if (typeof refs.refreshProviders === 'function') jobs.push(refs.refreshProviders());
+      if (typeof refs.refreshTeamPlanProducts === 'function') jobs.push(refs.refreshTeamPlanProducts());
+      if (jobs.length) await Promise.all(jobs);
+    } catch (err) {
+      console.warn('[ZCode-Expand] 刷新 provider/团队套餐失败：', err);
+    }
+    try {
+      if (typeof refs.refreshPlanSnapshots === 'function') await refs.refreshPlanSnapshots();
+    } catch (err) {
+      console.warn('[ZCode-Expand] 刷新套餐快照失败：', err);
+    }
+    try {
+      if (typeof refs.refreshCodingPlanProducts === 'function') refs.refreshCodingPlanProducts();
+    } catch (err) {
+      console.warn('[ZCode-Expand] 刷新 Coding Plan 产品失败：', err);
+    }
+  }
+
+  function scheduleRefresh() {
+    var seq = ++refreshSeq;
+    sleep(CONFIG.refreshDelayMs)
+      .then(function () {
+        if (seq !== refreshSeq) return;
+        return runOfficialRefresh();
+      })
+      .catch(function (err) {
+        console.warn('[ZCode-Expand] 切换后延迟刷新失败：', err);
+      });
   }
 
   async function requestDelete(account) {
@@ -819,7 +882,7 @@
     if (typeof options.update === 'function') refs.update = options.update;
     if (typeof options.refresh === 'function') refs.refresh = options.refresh;
 
-    logOnce('button', 'BigModel 卡片「切换账号」按钮已挂载');
+    logOnce('button', '账号卡片「切换账号」按钮已挂载');
     return jsx(Button, {
       type: 'button',
       variant: 'outline',
@@ -873,5 +936,5 @@
     },
   };
 
-  logToApp('info', ['[ZCode-Expand] BigModel 账号切换模块已注入 v' + VERSION + '，自检：__ZC_ACCOUNTS__.diag()']);
+  logToApp('info', ['[ZCode-Expand] 账号切换模块已注入 v' + VERSION + '，自检：__ZC_ACCOUNTS__.diag()']);
 })();
