@@ -678,6 +678,31 @@ async function restoreCredentials(repo, backup) {
 }
 
 /**
+ * 切换成功后补发官方登录完成事件。
+ *
+ * 官方 commitSession 是唯一的 "signed-in" 广播点；自有切换只走 logout
+ * （广播 signed-out），不补发会让认证态消费者停留在登出态——主进程会把
+ * 手机远控停掉并置为 auth-required，之后不会按新账号重新注册设备。
+ *
+ * 事件发射失败不影响已完成的凭据切换，只记日志；调用方需放在回滚
+ * try/catch 之外，避免监听器异常把已成功的切换回滚掉。
+ */
+function emitSignedIn(oauth) {
+  try {
+    const changes = oauth && oauth.sessionChanges;
+    if (!changes || typeof changes.fire !== 'function') {
+      logInfo('OAuth sessionChanges 不可用，跳过 signed-in 补发');
+      return false;
+    }
+    changes.fire('signed-in');
+    return true;
+  } catch (err) {
+    logError('补发 OAuth signed-in 事件失败', err?.message ?? err);
+    return false;
+  }
+}
+
+/**
  * 用快照覆盖官方对应 provider 的凭据并置为 active。
  * 不复刻官方 persistOAuthSession 的 clearProvider(互斥家族)：切换前先经官方
  * logout(旧 active) 已清掉旧会话所属家族的凭据，同 provider 切换不涉及。
@@ -715,11 +740,16 @@ async function applyAccount(account) {
     await repo.saveUserProfile(provider, account.profile);
     await repo.setActiveProvider(provider);
     if (typeof oauth.cancelPending === 'function') await oauth.cancelPending();
-    return { previousActive, provider };
   } catch (err) {
     await restoreCredentials(repo, backup);
     throw err;
   }
+
+  // 凭据已切换成功；补发官方登录完成事件（渲染层/主进程按新账号重建认证态，
+  // 手机远控会据此重新注册 relay 设备）。失败只记日志，不回滚已切换的凭据。
+  const emitted = emitSignedIn(oauth);
+  logInfo('账号切换完成，signed-in 事件' + (emitted ? '已补发' : '未补发'));
+  return { previousActive, provider };
 }
 
 async function runSwitch(request) {
