@@ -10,8 +10,8 @@ const patches = JSON.parse(readFileSync(patchesArg, 'utf8'));
 const a = await openAsar(asarPathArg);
 
 const candidates = {
-  main: ['chunk-2TPXA5T3','chunk-2UP6ZT6J','chunk-3JNPNGIU','chunk-53SIT7PA','chunk-5NE3TPF2','chunk-BF7JEBFC','chunk-BQ4JDEVJ','chunk-C7Y4PUU3','chunk-EQ22FDVW','chunk-HH7N2YVI','chunk-JKRMXFE3','chunk-KORCSZEU','chunk-LBO6FN6W','chunk-O5SJCKKW','chunk-OJCBYWOI','chunk-SRBMBWCI','chunk-SUT4TCAP','chunk-TQ7RO2B7','chunk-YMWIBJNM','chunk-YVOVX4FX'].map(c => 'out/main/' + c + '.js'),
-  host: ['chunk-5762NB3U','chunk-5IDO7J4H','chunk-AC4QKXCE','chunk-DOQIFXM6','chunk-IYVG6UP7','chunk-LKZBOKT2','chunk-NTRLNFQR','chunk-P4Z7YA2D','chunk-SINCCV5L','chunk-SL5IL2MO','chunk-UMNJ3Y5O','chunk-V4RAHBWM','chunk-YU6Q3VRI'].map(c => 'out/host/' + c + '.js'),
+  main: ['chunk-2TPXA5T3','chunk-3JNPNGIU','chunk-4JLZCKD7','chunk-53SIT7PA','chunk-5NE3TPF2','chunk-6FKHM5AY','chunk-BQ4JDEVJ','chunk-C7Y4PUU3','chunk-DAQLLLC5','chunk-E2UC4RQT','chunk-HB6RLGT7','chunk-HH7N2YVI','chunk-LBO6FN6W','chunk-O5SJCKKW','chunk-OIZBLKEW','chunk-SUT4TCAP','chunk-WMAHM3X2','chunk-YMWIBJNM','chunk-YOAHCKBA','chunk-YVOVX4FX'].map(c => 'out/main/' + c + '.js'),
+  host: ['chunk-5762NB3U','chunk-5IDO7J4H','chunk-CT5CTCKE','chunk-DOQIFXM6','chunk-IYVG6UP7','chunk-LKOZGWCO','chunk-MFPLQWWO','chunk-NTRLNFQR','chunk-P4Z7YA2D','chunk-SINCCV5L','chunk-SL5IL2MO','chunk-UM2LPRWY','chunk-YU6Q3VRI'].map(c => 'out/host/' + c + '.js'),
 };
 const fixedMap = {};
 

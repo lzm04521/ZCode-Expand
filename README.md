@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/tag/lzm04521/ZCode-Expand?label=release&sort=semver)](https://github.com/lzm04521/ZCode-Expand/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
-![ZCode](https://img.shields.io/badge/ZCode-4.1.2-8A2BE2)
+![ZCode](https://img.shields.io/badge/ZCode-4.2.0-8A2BE2)
 
 按 **ZCode 版本** 维护的桌面端自定义扩展仓库。核心是把"改 ZCode 安装包"这件事变成**可复现、可校验、可回滚**的补丁集，而不是手工改一次就丢：零 npm 依赖、纯 Node、离线可用，写盘前过语法门禁 + 逐条自检，全程自动备份。
 
@@ -12,7 +12,7 @@
 
 ## 当前适配
 
-**ZCode Desktop `4.1.2`**（构建 `1452eca4`，2026-11-30）——`patches/4.1.2/`：41 处编辑、8 个目标文件、8 个注入文件，自 `4.0.0` 平移适配（功能集不变），dry-run / apply / verify 全链路通过。历史版本补丁集同库保留：`3.11.2` / `3.12.2` / `3.12.3` / `3.14.0` / `3.14.1` / `3.14.3` / `3.14.4` / `3.14.5` / `3.15.1` / `3.15.3` / `3.16.2` / `3.16.3` / `3.17.1` / `3.17.2` / `3.18.0` / `3.18.2` / `3.19.1` / `4.0.0`。
+**ZCode Desktop `4.2.0`**（构建 `f472766a`，2026-12-07）——`patches/4.2.0/`：41 处编辑、8 个目标文件、8 个注入文件，自 `4.1.2` 平移适配（功能集不变），锚点探针 / 标识符终审 / AST 作用域核对 / dry-run 全量重建自检与幂等复验通过，apply / verify 已在本机通过（实机运行验收待确认）。历史版本补丁集同库保留：`3.11.2` / `3.12.2` / `3.12.3` / `3.14.0` / `3.14.1` / `3.14.3` / `3.14.4` / `3.14.5` / `3.15.1` / `3.15.3` / `3.16.2` / `3.16.3` / `3.17.1` / `3.17.2` / `3.18.0` / `3.18.2` / `3.19.1` / `4.0.0` / `4.1.2`。
 
 ## ✨ 功能
 
@@ -48,7 +48,7 @@ Windows 检测到 Opus（`dopusrt`/`dopus`）时，「打开文件夹/资源管�
 
 ## 🚀 快速开始
 
-运行前提：**Windows + ZCode Desktop 4.1.2**（默认安装位置 `%LOCALAPPDATA%\Programs\ZCode`）+ **Node ≥ 18**。
+运行前提：**Windows + ZCode Desktop 4.2.0**（默认安装位置 `%LOCALAPPDATA%\Programs\ZCode`）+ **Node ≥ 18**。
 
 ### 方式一：clone 本仓库（开发、适配、日常维护）
 

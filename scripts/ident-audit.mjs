@@ -6,20 +6,46 @@
 //       仅此审计能拦。压缩名轮回会误报（如 Fe），按「文件 #序号 字段::名」加白名单。
 import { readFileSync } from 'node:fs';
 
-const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.1.2/patches.json', 'utf8'));
+const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.2.0/patches.json', 'utf8'));
 
-// 从 4.0.0 → 4.1.2 平移改名对提炼的旧标识符（4.0.0 侧），按风险列出
-const OLD_IDS = ['sh','Ye','_7n','$F','OFt','bFt','Cc','Hsn','eo','umt','qi','yl','CLt','KL','gr','OB','da','Ar','QT','$f','y6','zf','UXO4Y6UR','4ZHC5NZX','Gb','aFt','oFt','Lsn','uLt','Zpt','Yi','xl','WPt','GPt','pFt','kc','hr','TB','Ft','b6','Gf','Eh','u7n','cI'];
+// 从 4.1.2 → 4.2.0 平移改名对提炼的旧标识符（4.1.2 侧），按风险列出。
+// 4.2.0 的特点：账号组件压缩名整体轮换，旧名在新版全部还在但换了含义（Ce=error、Fe=entitlements、
+// Re=购买令牌态、Le=Coding Plan 产品刷新、Ie=entitlements 刷新、Ee=zai 团队套餐 hook、ue=canDisconnect），
+// 所以这一版的旧侧表必须把这些「同名换义」的名字全部列进来。
+const OLD_IDS = [
+  // styles：账号组件 + 卡片
+  'hd','Je','Ce','Re','Fe','Le','Ee','Ie','xr','Fr','Zer','de','ue',
+  // styles：项目树 / 分区 / 任务行 / 远程控制
+  'sI','ZIt','QIt','vl','dLt','rLt','xc','vcn','xo','Tpt','Ca','fe','rzt','rR',
+  // host settings 服务（单字母整套换名）
+  'i','_','c','d','p','f','A','R','C','D',
+  // host/index.js
+  'or','pF','pa','_r','jt',
+  // main/index.js
+  'Kb','YT','ug','z3','fg',
+  // 旧 chunk 名 / 旧入口哈希（防只改了一半路径）
+  'EQ22FDVW','V4RAHBWM','2UP6ZT6J','LKZBOKT2','GPGA9dEi','CcuRr74i','C_aBzxsu',
+];
 
-// 白名单：旧侧名字在 4.1.2 仍是合法引用（定义级实证），按编辑+字段豁免
-// styles #3/#4 的 m = 我方新增的 zcXpSwitch 形参别名（#3 声明、#4 使用），与其它改名无关
-// styles #8 的 m = 会话任务列表（fLt 内 revealTask，4.1.2 未改名）
+// 白名单：旧侧名字在 4.2.0 仍是合法引用（定义级实证），按编辑+字段豁免
+// styles #1 的 c = 桌面桥 Ns()（账号组件 Hrr 内 `c=Ns()`），新旧同名未改，只是不在该编辑的 find 里
+// styles #1 的 Re / Le / Ie = 压缩名轮回误报，三者正是 4.2.0 的新绑定（与 4.1.2 的旧名同形但对应别的旧名）：
+//   Re = 官方 refreshPurchaseTokenState（4.1.2 的 Le）：Re=(0,Q.useCallback)(async(e={})=>{let t=++de.current,n=await u.getAccountAvailability();…
+//   Le = 官方 refreshCodingPlanProducts（4.1.2 的 Ie）：Le=(0,Q.useCallback)(()=>{H(e=>e+1)},[])
+//   Ie = 官方 refreshCodingPlanEntitlements（4.1.2 的 Fe）：{entitlements:Fe,refresh:Ie}=HB({providerSettingsView:A,…})
+//   （依据：Hrr 内官方刷新序列 refreshModelProviders:v / refreshCodingPlanEntitlements:()=>Ie(…) / refreshTeamPlanProducts:De /
+//    refreshCodingPlanProducts:Le / refreshPurchaseTokenState:Re；新旧原文词元对齐确认旧声明位 ↔ 新声明位）
+// renderer schema 的 D = 顶层 zod object 工厂，新旧同名未改，只是不在该编辑的 find 里：
+//   function D(e,t){return new Tc({type:`object`,shape:e??{},...m(t)})}（列入 OLD_IDS 是因为 host settings 的旧侧 D→N）
 const WHITELIST = new Set([
-  'out/renderer/assets/styles-CcuRr74i.js #3 replace :: m',
-  'out/renderer/assets/styles-CcuRr74i.js #3 marker :: m',
-  'out/renderer/assets/styles-CcuRr74i.js #4 replace :: m',
-  'out/renderer/assets/styles-CcuRr74i.js #4 marker :: m',
-  'out/renderer/assets/styles-CcuRr74i.js #8 replace :: m',
+  'out/renderer/assets/styles-Cwfo78n0.js #1 replace :: c',
+  'out/renderer/assets/styles-Cwfo78n0.js #1 replace :: Re',
+  'out/renderer/assets/styles-Cwfo78n0.js #1 replace :: Le',
+  'out/renderer/assets/styles-Cwfo78n0.js #1 replace :: Ie',
+  'out/renderer/assets/media-preview-CeHInorA.js #0 replace :: D',
+  'out/renderer/assets/media-preview-CeHInorA.js #0 marker :: D',
+  'out/renderer/assets/media-preview-CeHInorA.js #1 replace :: D',
+  'out/renderer/assets/media-preview-CeHInorA.js #1 marker :: D',
 ]);
 // （find 中出现 = 该编辑的官方上下文里此名仍是新版合法符号）
 const report = [];
