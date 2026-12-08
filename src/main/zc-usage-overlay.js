@@ -26,6 +26,8 @@
  * 只读会话容器（v62.1）：子代理会话 tab 没有输入框，宿主退用 [data-session-id] 会话视图容器
  *       （容器锚）。该容器下缘即窗口底，条不能按"卡片下缘 +4"放（会被 clamp 成贴底、压住最后
  *       一条消息的时间戳行并紧贴任务栏）——改为在会话滚动容器上预留底部空带，条浮在带内。
+ * 窗口来源（v65）：上下文悬停提示在窗口值后标注来源（ZCode 推荐配置 / 你在模型设置里改过的值 / ZCode 手动配置），
+ *       数据来自查询体 context_source（窗口本身跟随 ZCode 实际生效配置，doc/20261208-设计文档）。
  * 诊断：异常与挂载信息写 window.__zusageDiag（zc 泵不取回，仅排障时可从控制台看）。 */
 (function () {
   if (window.__zusageOverlay) return;
@@ -212,7 +214,7 @@
   /* ---------- 实例工厂（v61.1）：一个 pane 一套 条/面板/气泡/tooltip/定位循环。
    * slot 0 保留 #zusage-bar/#zusage-tip 兼容 id（泵热更新按它清理），其余实例仅类名。 */
   function spawnInstance(pid, slot) {
-    var VERSION = "v64";   // v64：零值会话来源提示（移植上游 v62 issue #14/#10）+ 实例 findComposer/deepFind 兜底同样排除弹窗内编辑框（doc/20261030）   // 随提交递增（悬停 ⚙ 面板可见）；未提交的中间迭代不涨号
+    var VERSION = "v65";   // v64：零值会话来源提示（移植上游 v62 issue #14/#10）+ 实例 findComposer/deepFind 兜底同样排除弹窗内编辑框（doc/20261030）；v65：悬停提示标注上下文窗口来源（doc/20261208）   // 随提交递增（悬停 ⚙ 面板可见）；未提交的中间迭代不涨号
     /* ---------- 状态（实例级） ---------- */
     var excOn = false,    // 本 pane 会话处于"上下文超限被拒"状态（render 时按 picked 会话计算）
       excGone = false,    // 用户点 ✕ 关闭了本次气泡；超限解除后自动复位
@@ -504,6 +506,16 @@
       if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
       return String(n);
     }
+    /* v65：上下文窗口的来源后缀（查询体 context_source，doc/20261208 裁决 D14）。条面实际显示的窗口不是
+     * 查询体给的那个时不标：⚙ 手动覆盖生效（与下面取 cw 的判定同口径：parseInt 后非 0 才算生效）、
+     * 或显示的是原生总量；远端旧行没有该字段 → 空串 → 不标。 */
+    function ctxSourceSuffix(d, cw) {
+      if (parseInt(state.ctxOv, 10) || d.native_ctx || cw !== d.context_window) return "";
+      if (d.context_source === "zcode-recommended") return L("（ZCode 推荐配置）", " (ZCode recommended config)");
+      if (d.context_source === "zcode-override") return L("（你在模型设置里改过的值）", " (your override in ZCode model settings)");
+      if (d.context_source === "zcode-manual") return L("（ZCode 手动配置）", " (ZCode manual config)");
+      return "";
+    }
     function sec(ms) { return ms ? (ms / 1000).toFixed(1) + "s" : "–"; }
 
     /* 超限判定：最近一次"上下文超限被拒"晚于最近成功请求 = 仍处于超限状态（该请求
@@ -584,7 +596,7 @@
               : '<span class="v' + (exc ? " exc" : "") + '">' + fmt(sess.ctx) + "</span>"),
           L("上下文：当前会话上下文大小（最近一次请求的总输入）÷ 窗口容量",
             "Context: session context size (total input of the latest request) ÷ window capacity") + "\n" +
-          L("已用 ", "Used ") + fmt(sess.ctx) + L(" / 窗口 ", " / window ") + fmt(cw) +
+          L("已用 ", "Used ") + fmt(sess.ctx) + L(" / 窗口 ", " / window ") + fmt(cw) + ctxSourceSuffix(d, cw) +
           "\n" + L("颜色随占比：", "Color by usage: ") + (big
             ? L("≤40% 绿 · 40–60% 黄 · ≥60% 红（窗口 ≥100 万）", "≤40% green · 40–60% yellow · ≥60% red (windows ≥1M)")
             : L("<70% 绿 · 70–85% 黄 · ≥85% 红", "<70% green · 70–85% yellow · ≥85% red")) +
@@ -677,7 +689,7 @@
         tools: {total: 0, errors: 0, list: []},
         sub: {requests: 0, total: 0, input: 0, output: 0, cache_read: 0, reasoning: 0,
           cache_write: 0, active: false, list: []},
-        context_window: 0, context_auto: false };
+        context_window: 0, context_auto: false, context_source: "" };
     }
     function render(d) {
       state.data = d;
@@ -703,6 +715,7 @@
         today: (p.remote && d.remote_today) ? d.remote_today : d.today,
         native_ctx: nativeCtxVal,
         context_window: p.context_window, context_auto: p.context_auto,
+        context_source: p.context_source || "",   // v65：远端旧行可能没有该字段
         code: p.code, ctx_exc: p.ctx_exc, tools: p.tools,
         remote: !!p.remote, remote_host: p.remote_host || "", remote_error: d.remote_error || "",
         /* v64（上游 v62 issue #14/#10）：零值会话的来源判定。known 是泵推送的本地库命中集合

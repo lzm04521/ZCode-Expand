@@ -40,7 +40,7 @@ OAuth 登录后把账号快照存进 `zcode-expand.json`；模型设置页 BigMo
 
 输入卡片下方居中的胶囊条：**速度**（tok/s 三档变色）、**上下文**（进度条+占比）、**本轮**、**会话累计**、**工具调用**、**今日合计**、**子代理**明细、⚙ 开关。分屏每 pane 一条、辅助对话独立一条，子代理 tab 的条浮在滚动区预留底部空带内显示该子代理自身消耗；字号跟随界面设置实时联动。
 
-数据链路只读本地 `~/.zcode/cli/db/db.sqlite`（`node:sqlite` worker 按需聚合，`fs.watch` 事件驱动 + 30s 心跳，请求落库 1~3s 内跳数）；统计口径自研透明（主循环白名单、`cancelled` 计入 error、GLM 缓存包含制、`[1M]` 窗口映射、子代理自动分型）；可选 SSH 远程会话（`usage-config.json` 的 `remote` 段，☁ 徽标/失败退避）。相对上游 [zcode-token-usage-statusbar](https://github.com/xhwxt/zcode-token-usage-statusbar)（MIT）修复了快照池漏会话、可见性启发式、IPC 断链三大缺陷。
+数据链路只读本地 `~/.zcode/cli/db/db.sqlite`（`node:sqlite` worker 按需聚合，`fs.watch` 事件驱动 + 30s 心跳，请求落库 1~3s 内跳数）；统计口径自研透明（主循环白名单、`cancelled` 计入 error、GLM 缓存包含制、上下文窗口跟随 ZCode 生效配置（取不到时回落 `[1M]` 后缀 / 家族表）、子代理自动分型）；可选 SSH 远程会话（`usage-config.json` 的 `remote` 段，☁ 徽标/失败退避）。相对上游 [zcode-token-usage-statusbar](https://github.com/xhwxt/zcode-token-usage-statusbar)（MIT）修复了快照池漏会话、可见性启发式、IPC 断链三大缺陷。
 
 ### Directory Opus 适配
 

@@ -2,7 +2,7 @@
 // 注入位置：out/main/zcode-expand/zc-usage.mjs，由 out/main/index.js 文件头的副作用 import 加载。
 // 职责（doc/20260930-设计文档-token用量状态栏重写.md §4.1）：
 //   fs.watch db 目录（WAL 写入在 -wal 文件，watch 主文件收不到事件）→ 去抖 300ms + 限频 1.5s
-//   → 读各窗口 __zusageWantSids → worker 按需查询（zc-usage-query.cjs，eval 载入绕 asar 路径）
+//   → 读各窗口 __zusageWantSids → worker 按需查询（zc-usage-query.cjs，eval 载入绕 asar 路径；workerData 带 ZCode 版本，供查询体定位规则文件求上下文窗口）
 //   → 本地不存在的 sid 走 SSH 远端（config.remote，负缓存 2min/失败退避 60s）
 //   → executeJavaScript 推 window.__zusageUpdate(payload)（U+2028/2029 转义）；did-finish-load 注入 overlay。
 // 纯函数（escapeForExecuteJavaScript/parseWants/shouldQueryRemote）node 下可测；启动逻辑 electron 守卫。
@@ -91,6 +91,7 @@ let remoteFailAt = 0;
 let remoteError = '';
 let remoteTimer = null;
 let BrowserWindowRef = null;
+let APP_VERSION = '';                // ZCode 版本（Electron 守卫段赋值）：worker 据此定位该版本目录下的规则文件，求上下文窗口
 
 // ---- 运行时配置（§4.3：~/.zcode/zcode-expand/usage-config.json，缺失/损坏 = 默认 + remote 关）----
 function loadConfig() {
@@ -114,7 +115,7 @@ function ensureWorker() {
   if (worker && !workerDisabled) return worker;
   if (workerDisabled) return null;
   const src = readFileSync(new URL('./zc-usage-query.cjs', import.meta.url), 'utf8');
-  const w = new Worker(src, { eval: true });
+  const w = new Worker(src, { eval: true, workerData: { appVersion: APP_VERSION } });
   w.on('message', (m) => {
     const p = pending.get(m && m.seq);
     if (!p) return;
@@ -275,6 +276,7 @@ function attach(win) {
 if (process.versions.electron) {
   const { app, BrowserWindow } = await import('electron');
   BrowserWindowRef = BrowserWindow;
+  APP_VERSION = app.getVersion();
   loadConfig();
   app.whenReady().then(() => {
     try {
