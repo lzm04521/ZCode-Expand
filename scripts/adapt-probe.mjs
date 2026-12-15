@@ -9,9 +9,10 @@ const [, , asarPathArg, patchesArg] = process.argv;
 const patches = JSON.parse(readFileSync(patchesArg, 'utf8'));
 const a = await openAsar(asarPathArg);
 
+// chunk 候选池：按当前适配版本（4.2.1）的实际 chunk 名维护，升级后同步更新
 const candidates = {
-  main: ['chunk-2TPXA5T3','chunk-3JNPNGIU','chunk-4JLZCKD7','chunk-53SIT7PA','chunk-5NE3TPF2','chunk-6FKHM5AY','chunk-BQ4JDEVJ','chunk-C7Y4PUU3','chunk-DAQLLLC5','chunk-E2UC4RQT','chunk-HB6RLGT7','chunk-HH7N2YVI','chunk-LBO6FN6W','chunk-O5SJCKKW','chunk-OIZBLKEW','chunk-SUT4TCAP','chunk-WMAHM3X2','chunk-YMWIBJNM','chunk-YOAHCKBA','chunk-YVOVX4FX'].map(c => 'out/main/' + c + '.js'),
-  host: ['chunk-5762NB3U','chunk-5IDO7J4H','chunk-CT5CTCKE','chunk-DOQIFXM6','chunk-IYVG6UP7','chunk-LKOZGWCO','chunk-MFPLQWWO','chunk-NTRLNFQR','chunk-P4Z7YA2D','chunk-SINCCV5L','chunk-SL5IL2MO','chunk-UM2LPRWY','chunk-YU6Q3VRI'].map(c => 'out/host/' + c + '.js'),
+  main: ['chunk-2TPXA5T3','chunk-366W2CJW','chunk-3JNPNGIU','chunk-53SIT7PA','chunk-5NE3TPF2','chunk-7CHEYVTJ','chunk-BQ4JDEVJ','chunk-BTXKUSX2','chunk-C7Y4PUU3','chunk-DREVA5LZ','chunk-HH7N2YVI','chunk-LBO6FN6W','chunk-NMVAKKBO','chunk-O5SJCKKW','chunk-SUT4TCAP','chunk-VG24SPFA','chunk-YLEGOC4W','chunk-YMWIBJNM','chunk-YVOVX4FX','chunk-ZUW6VSEQ'].map(c => 'out/main/' + c + '.js'),
+  host: ['chunk-5762NB3U','chunk-5IDO7J4H','chunk-DOQIFXM6','chunk-IYVG6UP7','chunk-NQTXZNYU','chunk-NTRLNFQR','chunk-P4Z7YA2D','chunk-SINCCV5L','chunk-SL5IL2MO','chunk-V5Y4MGRO','chunk-VKHC5PS5','chunk-YNR7T4V4','chunk-YU6Q3VRI'].map(c => 'out/host/' + c + '.js'),
 };
 const fixedMap = {};
 
@@ -30,13 +31,14 @@ for (const t of patches.targets) {
     if (isMain || isHost) {
       const pool = isMain ? candidates.main : candidates.host;
       for (const f of pool) {
-        if (!findEntry(a, f)) continue;
+        if (!findEntry(a.header, f)) continue; // findEntry 首参是 header；池内不存在于本版 asar 的 chunk 直接跳过
         const content = await readEntry(a, f);
         if (t.edits.every(ed => content.includes(ed.find))) { newFile = f; how = 'content-matched'; break; }
       }
       if (!newFile) {
         let best = null, bestN = -1;
         for (const f of pool) {
+          if (!findEntry(a.header, f)) continue;
           const content = await readEntry(a, f);
           const n = t.edits.filter(ed => content.includes(ed.find)).length;
           if (n > bestN) { bestN = n; best = f; }
