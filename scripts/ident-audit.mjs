@@ -6,50 +6,27 @@
 //       仅此审计能拦。压缩名轮回会误报（如 Fe），按「文件 #序号 字段::名」加白名单。
 import { readFileSync } from 'node:fs';
 
-const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.2.1/patches.json', 'utf8'));
+const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.2.3/patches.json', 'utf8'));
 
-// 从 4.2.0 → 4.2.1 平移改名对提炼的旧标识符（4.2.0 侧），按风险列出。
-// 4.2.1 的特点：账号组件压缩名多数轮回成 4.1.2 时期的形态（update 又叫 Ce、refreshAll 又叫 Re），
-// 卡片组件内 oauthProviderId 与 canDisconnect 局部名互换（4.2.0：W=oauthProviderId、ue=canDisconnect；
-// 4.2.1：ue=oauthProviderId、W=canDisconnect），旧名在新版仍在但换了含义，所以旧侧表必须全部列进来。
+// 从 4.2.1 → 4.2.3 平移改名对提炼的旧标识符（4.2.1 侧），按风险列出。
+// 改名按 4.2.3 新版定义和用法位置确认，旧名字在文件中仍出现不代表语义未变。
 const OLD_IDS = [
-  // styles：账号组件 + 卡片
-  'vd','we','ze','Ie','Re','De','Le','vi','Oi','ue','W',
-  // styles：项目树 / 分区 / 任务行 / 远程控制
-  'mtr','OF','HLt','ULt','bl','nRt','JLt','Cc','U','fun','So','rmt','Pa','Jzt','wL',
-  // host settings 服务（单字母整套换名）
-  'c','d','T','v','b','N','Xr','Li',
+  // styles：账号、卡片、项目分区、任务状态和远程控制
+  'Nd','Xe','be','Ce','ye','Re','Fe','Le','Ee','Ie','xi','ji','W','ue','Inr',
+  'aN','ajt','ojt','Wjt','Ijt','Wcn','Mo','lTt','Ba','Il','GNt','cI',
   // host/index.js
-  'EF','W','xr',
+  'ar','OF','L','Mr','Zt',
   // main/index.js
-  'ny','c_','Cg','F3','Ig',
-  // 旧 chunk 名 / 旧入口哈希（防只改了一半路径）
-  'HB6RLGT7','LKOZGWCO','CeHInorA','Cwfo78n0','CT5CTCKE','E2UC4RQT','G8ezV2ru',
+  'iy','d_','vg','H3','Pg',
 ];
 
-// 白名单：旧侧名字在 4.2.1 仍是合法引用（定义级实证），按编辑+字段豁免
-// styles #1 的 c / v = 账号组件（日志标记 [ModelProviderSection]）内新旧同名未改，只是不在该编辑的 find 里：
-//   c = 桌面桥：s=zN(),c=Gs(),{modelSelectionService:l,oauthService:u}=Nd()；v = 模型供应商刷新：refresh:v
-// styles #1 的 Re / Le / Ie = 压缩名轮回误报，三者正是 4.2.1 的新绑定（与 4.2.0 的旧名同形但对应别的旧名）：
-//   Re = 官方 refreshAll（4.2.0 的 ze）：Re=(0,Q.useCallback)(async({refreshPlanSnapshots:e=!0,refreshReason:t=`auth`})=>{await Qir({refreshModelProviders:v,…
-//   Le = 官方 refreshPurchaseTokenState（4.2.0 的 Re）：Le=(0,Q.useCallback)(async(e={})=>{let t=++de.current,n=await u.getAccountAvailability();…
-//   Ie = 官方 refreshCodingPlanProducts（4.2.0 的 Le）：let Ie=(0,Q.useCallback)(()=>{H(e=>e+1)},[])
-//   （依据：Re 体内官方刷新序列 refreshModelProviders:v / refreshCodingPlanEntitlements:()=>Fe({force:!0,reason:t}) /
-//    refreshTeamPlanProducts:Ee / refreshCodingPlanProducts:Ie / refreshPurchaseTokenState:Le；新旧原文词元对齐确认旧声明位 ↔ 新声明位）
-// styles #2 的 ue = 卡片组件内局部名互换后的新绑定（4.2.1：ue=oauthProviderId、W=canDisconnect）：
-//   ue=Ki(e)?.oauthProviderId??null,W=!le&&!!b&&!re&&!ie&&!ae&&!oe
-// styles #17 的 T = 任务行活动对象，新旧同名未改，只是不在该编辑的 find 里（列入 OLD_IDS 是因为 host settings 的旧侧 T→w）：
-//   T=EA(e),E=nst(e)…j=lTt(e,T)
+// 账号组件存在合法别名轮换。新 be 对应旧 ye，新 Le 对应旧 Fe，新 Re 对应旧 Ie。
+// 卡片局部名：4.2.1 的 ue（oauthProviderId）对应 4.2.3 的 le，W（canDisconnectProvider）对应 ue。
+// 账号组件别名依据 4.2.3 原文中的声明与调用位置核对。
 const WHITELIST = new Set([
-  'out/renderer/assets/styles-7PG7NJkP.js #1 replace :: c',
-  'out/renderer/assets/styles-7PG7NJkP.js #1 replace :: v',
-  'out/renderer/assets/styles-7PG7NJkP.js #1 replace :: Re',
-  'out/renderer/assets/styles-7PG7NJkP.js #1 replace :: Le',
-  'out/renderer/assets/styles-7PG7NJkP.js #1 replace :: Ie',
-  'out/renderer/assets/styles-7PG7NJkP.js #2 replace :: ue',
-  'out/renderer/assets/styles-7PG7NJkP.js #2 marker :: ue',
-  'out/renderer/assets/styles-7PG7NJkP.js #17 replace :: T',
-  'out/renderer/assets/styles-7PG7NJkP.js #17 marker :: T',
+  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: be',
+  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: Le',
+  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: Re',
 ]);
 // （find 中出现 = 该编辑的官方上下文里此名仍是新版合法符号）
 const report = [];

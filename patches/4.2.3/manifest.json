@@ -1,0 +1,9 @@
+{
+  "appVersion": "4.2.3",
+  "buildCommitId": "156d9bef",
+  "buildTime": "2026-12-29T02:05:10.267Z",
+  "electronBuilderVersion": "26.17.0",
+  "patchFormat": 1,
+  "createdAt": "2026-12-29",
+  "notes": "ZCode 4.2.3 补丁集，自 4.2.1 平移适配。锚点取自本机 build 156d9bef 原始 app.asar。"
+}

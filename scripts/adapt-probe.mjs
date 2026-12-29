@@ -2,19 +2,26 @@
 // 用法：node scripts/adapt-probe.mjs <asar路径> <patches.json路径>
 //       （asar 可传安装目录在用文件，也可传 backups/ 官方原始备份——对已打补丁的 asar 跑会全部 DRIFT 属预期）
 // 适配时用于：①判断升级后影响面（哪些锚点漂移）②生成新 patches.json 后的复验（应全部 hits=expect 且 marker absent）。
-import { openAsar, findEntry, readEntry, closeAsar } from 'file:///D:/GitHub/Zcode-Expand/scripts/lib/asar.mjs';
+import { openAsar, findEntry, readEntry, closeAsar, listEntries } from 'file:///D:/GitHub/Zcode-Expand/scripts/lib/asar.mjs';
 import { readFileSync } from 'node:fs';
 
 const [, , asarPathArg, patchesArg] = process.argv;
 const patches = JSON.parse(readFileSync(patchesArg, 'utf8'));
 const a = await openAsar(asarPathArg);
 
-// chunk 候选池：按当前适配版本（4.2.1）的实际 chunk 名维护，升级后同步更新
+// chunk 候选池：按当前适配版本（4.2.3）的实际 chunk 名维护，升级后同步更新
+const entries = listEntries(a).map((entry) => entry.path.replace(/^\//, ''));
 const candidates = {
-  main: ['chunk-2TPXA5T3','chunk-366W2CJW','chunk-3JNPNGIU','chunk-53SIT7PA','chunk-5NE3TPF2','chunk-7CHEYVTJ','chunk-BQ4JDEVJ','chunk-BTXKUSX2','chunk-C7Y4PUU3','chunk-DREVA5LZ','chunk-HH7N2YVI','chunk-LBO6FN6W','chunk-NMVAKKBO','chunk-O5SJCKKW','chunk-SUT4TCAP','chunk-VG24SPFA','chunk-YLEGOC4W','chunk-YMWIBJNM','chunk-YVOVX4FX','chunk-ZUW6VSEQ'].map(c => 'out/main/' + c + '.js'),
-  host: ['chunk-5762NB3U','chunk-5IDO7J4H','chunk-DOQIFXM6','chunk-IYVG6UP7','chunk-NQTXZNYU','chunk-NTRLNFQR','chunk-P4Z7YA2D','chunk-SINCCV5L','chunk-SL5IL2MO','chunk-V5Y4MGRO','chunk-VKHC5PS5','chunk-YNR7T4V4','chunk-YU6Q3VRI'].map(c => 'out/host/' + c + '.js'),
+  main: entries.filter((path) => path.startsWith('out/main/chunk-') && path.endsWith('.js')),
+  host: entries.filter((path) => path.startsWith('out/host/chunk-') && path.endsWith('.js')),
 };
-const fixedMap = {};
+const fixedMap = {
+  'out/main/chunk-366W2CJW.js': 'out/main/chunk-LNYW5JZB.js',
+  'out/host/chunk-YNR7T4V4.js': 'out/host/chunk-CIYPRIQA.js',
+  'out/renderer/assets/media-preview-BEstsuqy.js': 'out/renderer/assets/media-preview-bbWa_GP6.js',
+  'out/renderer/assets/styles-7PG7NJkP.js': 'out/renderer/assets/styles-9JQFySi9.js',
+  'out/host/chunk-V5Y4MGRO.js': 'out/host/chunk-WTXEHSQG.js',
+};
 
 function countAll(hay, needle) {
   let n = 0, i = hay.indexOf(needle);
