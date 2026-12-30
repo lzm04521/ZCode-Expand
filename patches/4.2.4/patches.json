@@ -1,7 +1,7 @@
 {
   "appVersion": "4.2.4",
   "patchFormat": 1,
-  "summary": "ZCode 4.2.4（build 2a504669），基于 4.2.3 适配，44 条编辑和 8 个注入文件。按本机 4.2.4 原始 app.asar 重定位 schema、样式、settings、OAuth、项目服务及 main 入口锚点。",
+  "summary": "ZCode 4.2.4（build 2a504669），基于 4.2.3 适配，45 条编辑和 8 个注入文件。按本机 4.2.4 原始 app.asar 重定位 schema、样式、settings、OAuth、项目服务及 main 入口锚点。",
   "addFiles": [
     {
       "from": "src/renderer/zc-remarks.js",
@@ -277,9 +277,16 @@
           "marker": "zcXpBridgeDisposeEff=(0,Q.useEffect)("
         },
         {
-          "note": "主任务行左状态框旁并列显示运行中直接子任务紫色圆圈角标（count=0 返回 null 不占布局；不随 spinner 旋转）",
-          "find": "children:Pe}):null]}),_===`timeline`?",
-          "replace": "children:Pe}):null]}),window.__ZC_EXPAND__&&window.__ZC_EXPAND__.runningSubtaskBadge?window.__ZC_EXPAND__.runningSubtaskBadge($.jsx,zcXpSubCount):null,_===`timeline`?",
+          "note": "任务行左侧图标盒：有子任务角标时宽度自适应并留 2px 间距；无自身状态（非 loading/waiting/error/unread）时收起空状态槽位，使金色角标精确落在原 loading 位置（4.2.4 build 2a504669）",
+          "find": "(0,$.jsxs)(`div`,{className:Z(`relative flex size-4 shrink-0 items-center justify-center`,_===`timeline`?`mt-0.5`:Ee?`mt-1`:void 0),children:[(0,$.jsx)(`span`,{\"aria-hidden\":`true`,",
+          "replace": "(0,$.jsxs)(`div`,{className:Z(`relative flex size-4 shrink-0 items-center justify-center`,_===`timeline`?`mt-0.5`:Ee?`mt-1`:void 0),style:zcXpSubCount>0?{width:`auto`,minWidth:`16px`,columnGap:`2px`}:void 0,children:[(0,$.jsx)(`span`,{\"aria-hidden\":`true`,style:zcXpStatus===`none`&&zcXpSubCount>0?{display:`none`}:void 0,",
+          "expect": 1,
+          "marker": "style:zcXpSubCount>0?{width:`auto`,minWidth:`16px`,columnGap:`2px`}:void 0"
+        },
+        {
+          "note": "任务行左侧图标盒内、绿 spinner/状态点旁边插入运行中子任务金色旋转数字角标（与 loading 同一图标区并排，不在标题旁另占位置）",
+          "find": "Fe?(0,$.jsx)(ex,{title:A??y.formatMessage({id:r?`taskList.unpin`:`taskList.pin`}),side:`top`,align:`center`,children:Pe}):null]}),_===`timeline`?",
+          "replace": "window.__ZC_EXPAND__&&window.__ZC_EXPAND__.runningSubtaskBadge?window.__ZC_EXPAND__.runningSubtaskBadge($.jsx,zcXpSubCount):null,Fe?(0,$.jsx)(ex,{title:A??y.formatMessage({id:r?`taskList.unpin`:`taskList.pin`}),side:`top`,align:`center`,children:Pe}):null]}),_===`timeline`?",
           "expect": 1,
           "marker": "runningSubtaskBadge($.jsx,zcXpSubCount)"
         }

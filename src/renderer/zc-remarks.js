@@ -70,7 +70,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.11.2';
+  var VERSION = '1.11.3';
 
   // v1.4 遗留的 localStorage 存储键：现在只作迁移源（真身在 host 进程的
   // ~/.zcode/v2/zcode-expand.json，由包内补丁的读/写挂钩提供）。migrate() 成功
