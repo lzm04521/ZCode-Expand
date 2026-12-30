@@ -6,28 +6,18 @@
 //       仅此审计能拦。压缩名轮回会误报（如 Fe），按「文件 #序号 字段::名」加白名单。
 import { readFileSync } from 'node:fs';
 
-const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.2.3/patches.json', 'utf8'));
+const p = JSON.parse(readFileSync('D:/GitHub/Zcode-Expand/patches/4.2.4/patches.json', 'utf8'));
 
-// 从 4.2.1 → 4.2.3 平移改名对提炼的旧标识符（4.2.1 侧），按风险列出。
-// 改名按 4.2.3 新版定义和用法位置确认，旧名字在文件中仍出现不代表语义未变。
+// 从 4.2.3 → 4.2.4 适配变更中提炼的旧标识符（4.2.3 侧）。
+// 改名按 4.2.4 新版定义和用法位置确认，旧名字在文件中仍出现不代表语义未变。
 const OLD_IDS = [
-  // styles：账号、卡片、项目分区、任务状态和远程控制
-  'Nd','Xe','be','Ce','ye','Re','Fe','Le','Ee','Ie','xi','ji','W','ue','Inr',
-  'aN','ajt','ojt','Wjt','Ijt','Wcn','Mo','lTt','Ba','Il','GNt','cI',
-  // host/index.js
-  'ar','OF','L','Mr','Zt',
-  // main/index.js
-  'iy','d_','vg','H3','Pg',
+  // styles：设置服务、项目行、分区、任务状态和远程控制
+  'Od','Krr','iN','Pjt','Fjt','yMt','dMt','Fc','Uln','Oo','NTt','Wa','Al','zzt',
+  // host/index.js 与 host settings chunk
+  'FF','Fi',
 ];
 
-// 账号组件存在合法别名轮换。新 be 对应旧 ye，新 Le 对应旧 Fe，新 Re 对应旧 Ie。
-// 卡片局部名：4.2.1 的 ue（oauthProviderId）对应 4.2.3 的 le，W（canDisconnectProvider）对应 ue。
-// 账号组件别名依据 4.2.3 原文中的声明与调用位置核对。
-const WHITELIST = new Set([
-  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: be',
-  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: Le',
-  'out/renderer/assets/styles-9JQFySi9.js #1 replace :: Re',
-]);
+const WHITELIST = new Set([]);
 // （find 中出现 = 该编辑的官方上下文里此名仍是新版合法符号）
 const report = [];
 for (const t of p.targets) {

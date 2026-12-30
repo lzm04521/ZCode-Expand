@@ -1,0 +1,9 @@
+{
+  "appVersion": "4.2.4",
+  "buildCommitId": "2a504669",
+  "buildTime": "2026-12-29T13:10:25.546Z",
+  "electronBuilderVersion": "26.17.0",
+  "patchFormat": 1,
+  "createdAt": "2026-12-30",
+  "notes": "ZCode 4.2.4 补丁集，基于 4.2.3 适配；锚点取自本机 build 2a504669 原始 app.asar。"
+}
