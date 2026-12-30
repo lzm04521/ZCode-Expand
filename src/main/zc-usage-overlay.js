@@ -229,7 +229,7 @@
      * CSS 一旦失效条就退化成 static 占位元素（"输入框下方空白"的历史根因）。 */
     var style = document.createElement("style");
     style.textContent =
-      /* 胶囊条：半透明底 + 微边框。配色全量跟随客户端主题（v58）：颜色一律
+      /* 状态行：透明底色，配色跟随客户端主题（v58）：颜色一律
        * var(--color-*, 旧值兜底) 引用客户端语义变量（<html> 的 .dark 类翻转整套值，
        * zai-light/zai-dark 特殊主题同样自动适配）；color-mix 处加同值前置声明，
        * 不支持 color-mix 的旧引擎落到实色行不至于透明。 */
@@ -237,27 +237,29 @@
        * --ui-font-size CSS 变量，12~20px 默认 14），变量随设置实时更新 → 纯 CSS 天然联动 */
       ".zusage-root{position:fixed;font-size:var(--ui-font-size,14px);line-height:1.3;font-family:Consolas,'Cascadia Mono',Menlo,'Microsoft YaHei UI','Microsoft YaHei',monospace;" +
       "font-variant-numeric:tabular-nums;color:var(--color-foreground-subtle,#8791a3);" +
-      "background:rgba(15,18,25,.86);background:color-mix(in srgb,var(--color-background,#0f1219) 86%,transparent);" +
-      "backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);" +
-      "border:1px solid var(--color-border,rgba(255,255,255,.07));border-radius:9px;padding:2px 6px;user-select:none;" +
-      "box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 4px 14px rgba(0,0,0,.38),0 1px 3px rgba(0,0,0,.28);" +
-      "display:flex;align-items:center;gap:2px;white-space:nowrap;" +
+      "background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;" +
+      "border:0;border-radius:0;padding:0;user-select:none;box-shadow:none;" +
+      "display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px;" +
+      "width:max-content;white-space:nowrap;" +
       /* 条不能 overflow:hidden：设置面板是条的子元素、展开在条外上方，裁剪会吞掉面板（v15"点设置看不到窗口"根因）。
        * 超宽截断由 #zu-main 自己负责。 */
       "z-index:50}" +
-      ".zu-main{overflow:hidden;min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:1px}" +
+      ".zu-main{display:block;overflow:hidden;min-width:0;white-space:nowrap;line-height:1.5}" +
       /* zu-main 不得带 .it class：querySelectorAll('.it') 收集 tooltip 时会把它算进第 0 位，
        * tips 全部错位一位且末项为 null —— v31"悬停只有空胶囊/内容错位"的根因 */
-      ".it{display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;" +
-      "transition:background-color .12s ease-out}" +
+      ".it{display:inline-flex;flex:0 0 auto;align-items:center;gap:4px;margin:0 3px;" +
+      "padding:2px 1px;border-radius:6px;white-space:nowrap;vertical-align:middle;transition:background-color .12s ease-out}" +
+      ".it>*{flex:0 0 auto}" +
       ".it:hover{background:var(--color-hover,rgba(255,255,255,.06))}" +
-      ".sep{width:1px;height:15px;background:var(--color-border,rgba(255,255,255,.09));flex:0 0 auto;margin:0 1px}" +
+      ".sep{display:inline-block;width:3px;height:3px;border-radius:50%;background:var(--color-foreground-subtlest,rgba(255,255,255,.32));vertical-align:middle}" +
       ".k{color:#7e8899}.v{color:var(--color-foreground,#e9edf4);font-weight:600}" +
-      ".pct{font-weight:700}.dim{color:var(--color-foreground-subtle,#667082)}" +
+      ".pct{font-weight:700}.dim{color:var(--color-foreground-subtle,#667082)}.dim.ok{font-weight:500}" +
       /* 三档状态色刻意不走客户端变量（v58.1）：terminal-bright-* 是语法高亮色板，
        * 绿档在条面小字号/细进度条上发白（用户实测）；改用高对比自调档，
        * 浅色加深版在 .zu-light 组。 */
       ".ok{color:#3ecf8e}.warm{color:#f5b944}.hot{color:#ff6b57}" +
+      ".ico.ok,.ico.warm,.ico.hot{opacity:1}.ico.session{color:#d3a04f;opacity:1}" +
+      ".ico.today{color:var(--color-brand,#57c7ff);opacity:.9}.ico.sub{color:#3ecf8e;opacity:.95}" +
       /* 超限=亮红呼吸闪烁（v38 定性"亮红闪烁优先于一切档位"，v54 落成动画） */
       "@keyframes zuexc{0%,100%{opacity:1}50%{opacity:.4}}" +
       ".exc{color:var(--color-destructive,#ff2d55);text-shadow:0 0 8px rgba(255,45,85,.5);animation:zuexc 1.1s ease-in-out infinite}" +
@@ -354,12 +356,12 @@
       /* 白色主题程度性覆盖（v58.1）：颜色已全量走客户端变量随 .dark 自动翻转，
        * 这里只兜两类 —— 程度差（浅色下阴影/内高光减重、红字光晕收掉）与
        * 三档状态色加深版（高对比自调档，见 .ok 注释）。 */
-      ".zusage-root.zu-light{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 4px 14px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08)}" +
       ".zu-light .panel{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 32px rgba(15,23,42,.14),0 2px 8px rgba(15,23,42,.08)}" +
       ".tip.zu-light{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.08)}" +
       ".zusage-exc.zu-light{box-shadow:0 12px 32px rgba(15,23,42,.14),0 4px 18px rgba(220,38,38,.1)}" +
       ".zu-light .exc{text-shadow:none}" +
       ".zu-light .ok{color:#0f9d6c}.zu-light .warm{color:#b6791a}.zu-light .hot{color:#d8482f}" +
+      ".zu-light .ico.session{color:#a66a15}.zu-light .ico.sub{color:#0f9d6c}" +
       ".zu-light .sublive{color:#0c8a63;background:rgba(15,140,102,.12)}" +
       ".zu-light .xb-copied{color:#0c8a63}" +
       /* 减少动态偏好：关闭呼吸/闪烁与悬浮过渡 */
@@ -526,7 +528,7 @@
 
     function cachePct(cache, input) {
       // 无原生 title：原生提示向下弹且与自绘 tooltip 双显闪烁（v33 移除），定义见各项 tooltip 明细
-      return input > 0 ? '<span class="dim">' + Math.round(cache / input * 100) + "%</span>" : "";
+      return input > 0 ? '<span class="dim ok">' + Math.round(cache / input * 100) + "%</span>" : "";
     }
 
     /* 显示顺序：本轮 → 上下文 → 会话 → 工具 → 今日 → 子代理；token 后带缓存命中率。
@@ -546,8 +548,8 @@
         (rea > 0 ? L(" / 思考 ", " / Thinking ") + fmt(rea) : "");
     }
     /* 行内 SVG 线性图标（v54）：stroke 走 currentColor，颜色由 .ico 控制统一换色 */
-    function ico(paths) {
-      return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>";
+    function ico(paths, tone) {
+      return '<svg class="ico' + (tone ? " " + tone : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>";
     }
     function html(d) {
       var sess = d.session || {}, lt = d.last_turn || {}, today = d.today || {}, last = d.last || {};
@@ -578,7 +580,7 @@
       }
       if (last.tps) {   // 最近一次请求的生成速度，置顶显示；随数值三档变色
         var tpsCls = last.tps >= 70 ? "ok" : last.tps >= 40 ? "warm" : "hot";
-        it(ico('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>') +
+        it(ico('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>', tpsCls) +
           '<span class="' + tpsCls + '">' + last.tps + '</span><span class="dim">t/s</span>',
           L("生成速度：最近完成请求的输出 tokens ÷ 生成耗时（首 token → 完成）\n≥70 t/s 绿色 · 40–70 黄色 · <40 红色",
             "Generation speed: output tokens ÷ generation time of the latest completed request (first token → completion)\n≥70 t/s green · 40–70 yellow · <40 red"));
@@ -622,7 +624,7 @@
           ((lt.retries || lt.tool_errors) ? L(" · 重试 ", " · Retries ") + (lt.retries || 0) + L(" · 工具错误 ", " · Tool errors ") + (lt.tool_errors || 0) : ""));
       }
       if (state.show.win) {
-        it(ico('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
+        it(ico('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', "session") +
           '<span class="v">' + fmt(sess.total) + "</span>" +
           cachePct(sess.cache_read, sess.input) +
           '<span class="dim">' + (sess.turns || 0) + L("轮 ", " turns · ") + (sess.requests || 0) + L("次", " req") + "</span>",
@@ -652,7 +654,7 @@
           (toolLines.length ? toolLines.join("\n") : L("无工具调用记录", "No tool calls recorded")));
       }
       if (state.show.today) {
-        it(ico('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>') +
+        it(ico('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', "today") +
           '<span class="v">' + fmt(today.total) + "</span>",
           L("今日合计：今天所有会话的 token 消耗", "Today's total: tokens of all sessions today") + "\n" + ioc(today.input, today.output, today.cache_read, today.reasoning, today.cache_write) +
           "\n" + (today.requests || 0) + L(" 次请求", " requests") + (today.retries ? L(" · 重试 ", " · Retries ") + today.retries : "") +
@@ -664,7 +666,7 @@
       if (state.show.sub && d.sub && (d.sub.total || d.sub.active)) {
         /* v50：悬停 tooltip 只放汇总 + 打开面板的提示；各子代理明细在点击弹出的
          * 固定面板里用页签切换（面板固定不随鼠标，页签点击没有几何问题） */
-        it(ico('<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>') +
+        it(ico('<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>', "sub") +
           '<span class="v">' + fmt(d.sub.total) + "</span>" +
           (d.sub.active ? '<span class="ok dot">●</span>' : ""),
           L("子代理：当前会话的后台子代理消耗（独立统计，不计入会话累计）", "Sub-agents: background sub-agent usage of the current session (tracked separately, not counted in the session total)") + "\n" +
@@ -1357,7 +1359,7 @@
      * exc 解除时复位 excGone，下次再超限会重新弹。display 切换与测量在同一同步块内
      * 完成后才绘制，无首帧闪位。 */
     function syncExcBubble() {
-      var show = excOn && !excGone && curDisplay === "flex";
+      var show = excOn && !excGone && curDisplay === "grid";
       if (!show) {
         if (!excOn) excGone = false;
         if (excBubble.style.display !== "none") excBubble.style.display = "none";
@@ -1491,7 +1493,7 @@
           return;
         }
         hideSince = 0;
-        if (curDisplay !== "flex") { bar.style.display = "flex"; curDisplay = "flex"; }
+        if (curDisplay !== "grid") { bar.style.display = "grid"; curDisplay = "grid"; }
         /* 悬浮在输入框视觉卡片正下方（v58 定位回归）：v55-v57 改贴窗口底，新对话 hero 页
          * 输入框垂直居中时条与输入框彻底脱钩（用户点名回退）。让位带 24px 比条高+顶缝
          * 短 ~7px，条底落进原生底部留白、距窗口底 ~7px —— v54 的"条下 15px 空白"不复发。
