@@ -1320,11 +1320,15 @@
     function heavy() {
       if (stale()) return;
       if (pid === "auto") {
-        /* 兜底模式（主文档找不到带 pane 标记的输入框，shadow/iframe 场景）：沿用原
-         * 单条查找链路（findComposer 含 deepFind 穿透），会话由 composer 祖先链判定 */
-        var el = findComposer();
+        /* 兜底模式（页面没有任何 pane 容器的布局）：沿用原单条查找链路（findComposer 含
+         * deepFind 穿透）。页面已有 pane 容器时输入框归各 pane 实例管，兜底实例不再自行查找：
+         * findComposer 不区分归属，会认领 pane 里的输入框，而协调器不会给它派会话（实例
+         * sid 恒空），于是一直显示一条零值占位条叠在 pane 实例的条上。旧胶囊底色不透明时
+         * 两条互相遮住看不出来，状态行改透明底后两层文字全部露出（zc 修复 2026-12-30）。 */
+        var paneLayout = !!document.querySelector("[data-pane-id]");
+        var el = paneLayout ? null : findComposer();
         if (el && el !== composer) setComposer(el);
-        else if (!el && composer && !composer.isConnected) setComposer(null);
+        else if (!el && composer && (paneLayout || !composer.isConnected)) setComposer(null);
       } else {
         /* v61.1 多实例：composer 由协调器按 pane 派发（wantedEl），本层只对账——
          * 元素被 React 重建/pane 关闭时清绑，等下一轮协调器重新派发 */
