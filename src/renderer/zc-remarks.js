@@ -22,11 +22,13 @@
  *   edit({ name, current, onSave }) -> void
  *       弹出编辑对话框；onSave(next) 在用户保存时调用（next 为空串表示清除）。
  *   isTaskListBusy(taskItems) -> boolean
- *       项目下是否有正在执行的任务。与官方任务行 spinner（rbe）同源判定：
- *       任一 task 的 __zcodeSessionActivity.phase 处于 prewarming/running 即
- *       运行中。输入是 WorkspaceSidebarItem 的 taskItems prop。
- *       渲染为官方 loader 图标绿色 spinner（14px，strokeWidth 3，success）。
- *       优先级最低：存在跑完未读时优先显示未读蓝点。
+ *       父路径（项目行、对话/项目分区标题行）是否有正在执行的任务：
+ *       任一 task 的 __zcodeSessionActivity.phase 处于 prewarming/running，
+ *       或该任务有正在运行的子任务/后台活动（getRunningSubtaskCount > 0）
+ *       均返回 true。当前任务行自身（#14/#17 的 zcXpStatus）不调用本函数，
+ *       因此主任务收工后任务行只显示金色旋转数字角标、不亮自身绿 spinner。
+ *       输入是 WorkspaceSidebarItem 的 taskItems prop。优先级最低：存在
+ *       跑完未读时优先显示未读蓝点，等待确认红点更优先。
  *   isTaskListDone(taskItems) -> boolean
  *       项目行蓝点（完成待查看，7px）：任一任务不在运行且带未读标记
  *       （unreadAt 为数字，与官方 hasUnread 同源）。刻意不用官方
@@ -40,6 +42,27 @@
  *       的权限/输入确认。与官方任务行「等待确认」标签同源判定（Pce）：
  *       __zcodeSessionActivity.pendingInteractions 的 permissionCount +
  *       userInputCount > 0（taskList.permissionTag/userInputTag 都算）。
+ *   setRunningSubagents(parentSessionId, childSessionIds) -> void
+ *       整组替换某父会话的实时运行直接子代理 ID 集合（自动去重，空数组清除）。
+ *       写入 bridge 基线表；若该父当前被胶囊 setCapsuleSubagents 认领，显示值仍以
+ *       胶囊为准，胶囊释放后立即回退到此基线表，避免卸载瞬间闪 0。
+ *   setCapsuleSubagents(parentSessionId, childSessionIdsOrNull) -> void
+ *       会话活动胶囊（Y4t）专用实时入口：传数组认领并覆盖该父显示集合；
+ *       传 null 释放认领，回退到 bridge 基线表最近一次结果。
+ *   getRunningSubtaskCount(parentSessionId) -> number
+ *       某父会话当前运行的直接子代理数；缺失 key 或非法入参返回 0。
+ *   subscribeRunningSubagents(listener) -> () => void
+ *   getRunningSubagentsVersion() -> number
+ *       供压缩层 useSyncExternalStore 订阅运行子代理映射变化。
+ *   runningSubtaskBadge(jsxOrRuntime, count) -> vnode | null
+ *       外圈圆弧旋转、内嵌粗体数字正立的角标节点（count <= 0、非法数值或 enabled:false 返回 null）。
+ *   fetchSidebarActivity(agentService, task) -> Promise<{ activityIds: string[] } | null>
+ *       只读组合查询子代理 + 后台 Bash + 后台 Workflow（对齐「活跃中 N」），零订阅、不冷恢复。
+ *   syncSidebarSubagents(tasks, queryFn) -> void
+ *   disposeSidebarSubagents() -> void
+ *       侧栏根组件驱动的只读兜底调度：仅对活跃候选（prewarming/running/
+ *       hasBackgroundWork）及仍残留计数的任务调 queryFn(task)（底层为官方只读
+ *       listSessionSubagents，零订阅、不触发会话冷恢复），带防抖、并发上限与退避。
  *   diag() -> object
  *       自检信息，便于确认注入是否生效。
  * ---------------------------------------------------------------------------
@@ -47,7 +70,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.9.0';
+  var VERSION = '1.11.2';
 
   // v1.4 遗留的 localStorage 存储键：现在只作迁移源（真身在 host 进程的
   // ~/.zcode/v2/zcode-expand.json，由包内补丁的读/写挂钩提供）。migrate() 成功
@@ -89,6 +112,12 @@
     waitingDot: {
       color: '',
     },
+    // 运行中直接子任务角标（外圈旋转圆弧 + 正立粗体数字，zc-xp-subbadge/zc-xp-subring/zc-xp-subnum）。
+    // 默认色走主题变量 var(--color-amber-400,#fbbf24)（已在 4.2.4 styles CSS 核实存在），
+    // 黑底对比度高且不与绿 spinner / 蓝未读点 / 红等待点撞色；不依赖 Tailwind JIT 类名。
+    subagentBadge: {
+      color: '',
+    },
     // 兜底配色：优先使用应用自身的主题变量，取不到时用这些值
     fallback: {
       surface: '#1f1f22',
@@ -124,6 +153,9 @@
       }
       if (parsed.waitingDot && typeof parsed.waitingDot === 'object') {
         if (typeof parsed.waitingDot.color === 'string') CONFIG.waitingDot.color = parsed.waitingDot.color;
+      }
+      if (parsed.subagentBadge && typeof parsed.subagentBadge === 'object') {
+        if (typeof parsed.subagentBadge.color === 'string') CONFIG.subagentBadge.color = parsed.subagentBadge.color;
       }
       if (parsed.fallback && typeof parsed.fallback === 'object') {
         Object.keys(parsed.fallback).forEach(function (key) {
@@ -246,6 +278,418 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 运行中直接子代理映射（按父会话 ID 隔离）与侧栏只读兜底调度
+  //
+  // 双槽模型：
+  //   bridgeSubMap  —— setRunningSubagents / bridge 查询回写写入的基线表；
+  //   capsuleSubMap —— 胶囊 Y4t 经 setCapsuleSubagents 认领的实时表（存在即优先）。
+  // 有效集合 = capsuleSubMap 有 key 时取 capsuleSubMap，否则取 bridgeSubMap。
+  // 胶囊卸载（传 null）只删 capsuleSubMap 的 key，立刻回退到 bridgeSubMap 最新值，
+  // 既不闪 0，也不会因 bridge 的迟到回写覆盖胶囊当前实时显示。
+  // ---------------------------------------------------------------------------
+
+  var bridgeSubMap = new Map();
+  var capsuleSubMap = new Map();
+  var subVersion = 0;
+  var subListeners = new Set();
+
+  function validParentKey(parentSessionId) {
+    return typeof parentSessionId === 'string' && parentSessionId.length > 0;
+  }
+
+  // 过滤非字符串/空串并去重、排序（排序后同集合比较与输入顺序无关）
+  function normalizeChildIds(childSessionIds) {
+    if (!Array.isArray(childSessionIds) || childSessionIds.length === 0) return null;
+    var seen = new Set();
+    for (var i = 0; i < childSessionIds.length; i++) {
+      var id = childSessionIds[i];
+      if (typeof id === 'string' && id.length > 0) seen.add(id);
+    }
+    if (seen.size === 0) return null;
+    var out = Array.from(seen);
+    out.sort();
+    return out;
+  }
+
+  function effectiveChildIds(parentSessionId) {
+    if (capsuleSubMap.has(parentSessionId)) return capsuleSubMap.get(parentSessionId);
+    return bridgeSubMap.get(parentSessionId) || null;
+  }
+
+  function sameIdArray(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return !a && !b;
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  function notifySubListeners() {
+    subVersion++;
+    subListeners.forEach(function (listener) {
+      try {
+        listener();
+      } catch (err) {
+        console.warn('[ZCode-Expand] 子任务计数订阅回调异常：', err);
+      }
+    });
+  }
+
+  // bridge 槽整组替换：空数组 / 非数组清空基线（删 key）
+  function setRunningSubagents(parentSessionId, childSessionIds) {
+    if (!validParentKey(parentSessionId)) return;
+    var before = effectiveChildIds(parentSessionId);
+    var next = normalizeChildIds(childSessionIds);
+    if (next === null) bridgeSubMap.delete(parentSessionId);
+    else bridgeSubMap.set(parentSessionId, next);
+    var after = effectiveChildIds(parentSessionId);
+    if (!sameIdArray(before, after)) notifySubListeners();
+  }
+
+  // 胶囊槽：`null` 释放认领（删 key 回退 bridge）；数组（含空数组 []）为权威实时值；
+  // 其它非数组非 null 入参忽略，不误清认领。
+  function setCapsuleSubagents(parentSessionId, childSessionIdsOrNull) {
+    if (!validParentKey(parentSessionId)) return;
+    if (childSessionIdsOrNull !== null && !Array.isArray(childSessionIdsOrNull)) return;
+    var before = effectiveChildIds(parentSessionId);
+    if (childSessionIdsOrNull === null) capsuleSubMap.delete(parentSessionId);
+    else capsuleSubMap.set(parentSessionId, normalizeChildIds(childSessionIdsOrNull) || []);
+    var after = effectiveChildIds(parentSessionId);
+    if (!sameIdArray(before, after)) notifySubListeners();
+  }
+
+  function getRunningSubtaskCount(parentSessionId) {
+    if (!CONFIG.enabled || !validParentKey(parentSessionId)) return 0;
+    var ids = effectiveChildIds(parentSessionId);
+    return ids ? ids.length : 0;
+  }
+
+  function subscribeRunningSubagents(listener) {
+    if (typeof listener !== 'function') return function () {};
+    subListeners.add(listener);
+    var active = true;
+    return function () {
+      if (!active) return;
+      active = false;
+      subListeners.delete(listener);
+    };
+  }
+
+  function getRunningSubagentsVersion() {
+    return subVersion;
+  }
+
+  // --- 侧栏只读兜底查询调度器（候选初筛 + 防抖 + 并发上限 + 最小间隔 + 失败退避） ---
+  var BRIDGE_DEBOUNCE_MS = 150;
+  var BRIDGE_POLL_MS = 2000;
+  var BRIDGE_MIN_INTERVAL_MS = 2000;
+  var BRIDGE_MAX_CONCURRENT = 3;
+  var BRIDGE_BASE_BACKOFF_MS = 2000;
+  var BRIDGE_MAX_BACKOFF_MS = 15000;
+  var BRIDGE_NON_CANDIDATE_MAX_FAILS = 3;
+
+  var defaultBridgeEnv = {
+    now: function () { return Date.now(); },
+    setTimeout: function (fn, ms) { return window.setTimeout(fn, ms); },
+    clearTimeout: function (id) { window.clearTimeout(id); },
+  };
+  var bridgeEnv = defaultBridgeEnv;
+  var bridgeTasks = null;
+  var bridgeQueryFn = null;
+  var bridgeStates = new Map(); // taskId -> state
+  var bridgeInFlightCount = 0;
+  var bridgeTimer = null;
+  var bridgeTimerAt = 0;
+
+  function getBridgeState(taskId) {
+    var st = bridgeStates.get(taskId);
+    if (!st) {
+      st = {
+        lastStartAt: -1e12,
+        failures: 0,
+        retryNotBefore: 0,
+        inFlight: false,
+        dirty: false,
+        abandoned: false,
+        wasActiveCand: false,
+      };
+      bridgeStates.set(taskId, st);
+    }
+    return st;
+  }
+
+  function isBridgeActiveCandidate(task) {
+    var activity = task && typeof task === 'object' ? task.__zcodeSessionActivity : null;
+    if (!activity || typeof activity !== 'object') return false;
+    var phase = activity.phase;
+    return phase === 'prewarming' || phase === 'running' || activity.hasBackgroundWork === true;
+  }
+
+  function clearBridgeTimer() {
+    if (bridgeTimer !== null) {
+      bridgeEnv.clearTimeout(bridgeTimer);
+      bridgeTimer = null;
+      bridgeTimerAt = 0;
+    }
+  }
+
+  function scheduleBridgeAt(wakeAt, nowMs) {
+    if (!Number.isFinite(wakeAt)) return;
+    // 已有更早或同时刻的定时器时保留它，避免新防抖把退避/复核往后无限推迟
+    if (bridgeTimer !== null && bridgeTimerAt <= wakeAt) return;
+    clearBridgeTimer();
+    bridgeTimerAt = wakeAt;
+    var delay = Math.max(0, wakeAt - nowMs);
+    bridgeTimer = bridgeEnv.setTimeout(runBridgePass, delay);
+  }
+
+  function extractRunningChildIds(result) {
+    if (!result || typeof result !== 'object') return null;
+    var ids = [];
+    if (Array.isArray(result.activityIds)) {
+      for (var k = 0; k < result.activityIds.length; k++) {
+        var a = result.activityIds[k];
+        if (typeof a === 'string' && a.length > 0) ids.push(a);
+      }
+      return ids;
+    }
+    if (!Array.isArray(result.running)) return null;
+    for (var i = 0; i < result.running.length; i++) {
+      var item = result.running[i];
+      if (item && typeof item.childSessionId === 'string' && item.childSessionId.length > 0) {
+        ids.push(item.childSessionId);
+      }
+    }
+    return ids;
+  }
+
+  // 只读查询单会话活跃工作 ID 集合（对齐聊天底部「活跃中 N」口径）：
+  // 子代理（Agent/Task 工具派生 childSessionId）+ 后台 Bash + 后台 Workflow（按 workId 去重）。
+  // 只调用官方只读接口（listSessionSubagents + readSession runtimePolicy:'existing-only'），
+  // 不订阅事件、不触发会话冷恢复、不启动 runtime。任一路成功即返回 { activityIds }；
+  // 两路都失败返回 null 交给 bridge 原有退避处理。
+  function fetchSidebarActivity(agentService, task) {
+    if (!agentService || !task || !validParentKey(task.taskId)) return Promise.resolve(null);
+    var baseArgs = {
+      workspacePath: task.workspacePath,
+      sessionId: task.taskId,
+    };
+    if (task.workspaceIdentity) baseArgs.workspaceIdentity = task.workspaceIdentity;
+    if (task.remoteSessionId) baseArgs.remoteSessionId = task.remoteSessionId;
+
+    var subPromise = typeof agentService.listSessionSubagents === 'function'
+      ? Promise.resolve().then(function () { return agentService.listSessionSubagents(baseArgs); }).then(function (r) {
+          if (!r || typeof r !== 'object' || !Array.isArray(r.running)) return null;
+          var list = [];
+          for (var i = 0; i < r.running.length; i++) {
+            var item = r.running[i];
+            if (item && typeof item.childSessionId === 'string' && item.childSessionId.length > 0) {
+              list.push(item.childSessionId);
+            }
+          }
+          return list;
+        }, function () { return null; })
+      : Promise.resolve(null);
+
+    var jobsPromise = typeof agentService.readSession === 'function'
+      ? Promise.resolve().then(function () {
+          var readArgs = {};
+          for (var k in baseArgs) {
+            if (Object.prototype.hasOwnProperty.call(baseArgs, k)) readArgs[k] = baseArgs[k];
+          }
+          readArgs.runtimePolicy = 'existing-only';
+          readArgs.messageLimit = 1;
+          readArgs.contentProfile = 'index';
+          return agentService.readSession(readArgs);
+        }).then(function (r) {
+          var jobs = r && r.projection && Array.isArray(r.projection.backgroundJobs)
+            ? r.projection.backgroundJobs
+            : null;
+          return jobs;
+        }, function () { return null; })
+      : Promise.resolve(null);
+
+    return Promise.all([subPromise, jobsPromise]).then(function (pair) {
+      var subIds = pair[0];
+      var jobs = pair[1];
+      if (subIds === null && jobs === null) return null;
+
+      var out = [];
+      function pushUnique(id) {
+        if (out.indexOf(id) === -1) out.push(id);
+      }
+
+      if (subIds) {
+        for (var i = 0; i < subIds.length; i++) {
+          pushUnique('agent:' + subIds[i]);
+        }
+      }
+
+      if (jobs) {
+        for (var j = 0; j < jobs.length; j++) {
+          var job = jobs[j];
+          if (!job || job.status !== 'running') continue;
+          var kind = job.taskKind;
+          if (kind !== 'bash' && kind !== 'workflow' && kind !== 'subagent') {
+            // 兼容未带 taskKind 的旧快照条目：按 toolName 粗分
+            if (job.toolName === 'Workflow' || job.toolName === 'CreateWorkflow' || job.toolName === 'AmendWorkflow') kind = 'workflow';
+            else if (job.toolName === 'Agent' || job.toolName === 'Task' || job.childSessionId) kind = 'subagent';
+            else kind = 'bash';
+          }
+          if (kind === 'subagent') {
+            var cid = (typeof job.childSessionId === 'string' && job.childSessionId) ? job.childSessionId : (job.taskId || '');
+            if (!cid) continue;
+            // 若 listSessionSubagents 已成功，它已覆盖全部直接子代理（含前台/后台），job 条目只作交叉去重；
+            // 若 listSessionSubagents 失败，则从 backgroundJobs 补充子代理计数。
+            if (subIds === null) pushUnique('agent:' + cid);
+            continue;
+          }
+          var workId = (typeof job.taskId === 'string' && job.taskId.length > 0) ? job.taskId : '';
+          if (!workId) continue;
+          pushUnique((kind === 'workflow' ? 'workflow:' : 'bash:') + workId);
+        }
+      }
+
+      return { activityIds: out };
+    });
+  }
+
+  function runBridgePass() {
+    clearBridgeTimer();
+    if (!CONFIG.enabled || !bridgeQueryFn || !Array.isArray(bridgeTasks)) return;
+
+    var nowMs = bridgeEnv.now();
+    var nextWakeAt = Infinity;
+    var anyActiveCand = false;
+
+    for (var i = 0; i < bridgeTasks.length; i++) {
+      var task = bridgeTasks[i];
+      if (!task || typeof task !== 'object') continue;
+      var taskId = task.taskId;
+      if (typeof taskId !== 'string' || taskId.length === 0 || task.archived) continue;
+
+      var st = getBridgeState(taskId);
+      var isActiveCand = isBridgeActiveCandidate(task);
+      // 从非活跃恢复为活跃的新一轮运行：重置失败计数与放弃标记
+      if (isActiveCand && !st.wasActiveCand) {
+        st.failures = 0;
+        st.retryNotBefore = 0;
+        st.abandoned = false;
+      }
+      st.wasActiveCand = isActiveCand;
+      if (isActiveCand) anyActiveCand = true;
+
+      // bridge 基线表残留计数（不看胶囊覆盖值）：即使 phase 已回空闲也需复核清零一次
+      var rawIds = bridgeSubMap.get(taskId);
+      var hasRawResidual = !!(rawIds && rawIds.length > 0);
+      var needQuery = isActiveCand || (hasRawResidual && !st.abandoned);
+      if (!needQuery) continue;
+
+      if (st.inFlight) {
+        st.dirty = true;
+        continue;
+      }
+
+      // 单会话最小查询间隔与失败退避时间窗
+      var earliest = Math.max(st.lastStartAt + BRIDGE_MIN_INTERVAL_MS, st.retryNotBefore || 0);
+      if (nowMs < earliest) {
+        if (earliest < nextWakeAt) nextWakeAt = earliest;
+        continue;
+      }
+
+      if (bridgeInFlightCount >= BRIDGE_MAX_CONCURRENT) continue;
+
+      st.lastStartAt = nowMs;
+      st.inFlight = true;
+      st.dirty = false;
+      bridgeInFlightCount++;
+      (function (curTask, curId, curState, curIsActiveCand) {
+        var queryFn = bridgeQueryFn;
+        Promise.resolve()
+          .then(function () { return queryFn(curTask); })
+          .then(function (result) {
+            var ids = extractRunningChildIds(result);
+            curState.inFlight = false;
+            bridgeInFlightCount--;
+            if (ids === null) {
+              handleBridgeFailure(curId, curState, curIsActiveCand);
+              return;
+            }
+            curState.failures = 0;
+            curState.retryNotBefore = 0;
+            curState.abandoned = false;
+            setRunningSubagents(curId, ids);
+            scheduleFollowupAfterSettle();
+          }, function (err) {
+            curState.inFlight = false;
+            bridgeInFlightCount--;
+            handleBridgeFailure(curId, curState, curIsActiveCand);
+          });
+      })(task, taskId, st, isActiveCand);
+    }
+
+    if (bridgeInFlightCount > 0 || anyActiveCand) {
+      // 有在途请求或活跃候选时保底轮询间隔兜底；所有非在途候选若因间隔/退避推迟上面已给更早 wakeAt
+      var pollAt = nowMs + BRIDGE_POLL_MS;
+      if (pollAt < nextWakeAt) nextWakeAt = pollAt;
+    }
+    if (Number.isFinite(nextWakeAt)) scheduleBridgeAt(nextWakeAt, nowMs);
+  }
+
+  function scheduleFollowupAfterSettle() {
+    // 请求完成立刻补一次调度（dirty 补查与新让出的并发槽位），间隔限制仍由 runBridgePass 把关
+    if (!CONFIG.enabled || !bridgeQueryFn) return;
+    runBridgePass();
+  }
+
+  function handleBridgeFailure(taskId, st, isActiveCand) {
+    st.failures++;
+    var nowMs = bridgeEnv.now();
+    if (!isActiveCand && st.failures >= BRIDGE_NON_CANDIDATE_MAX_FAILS) {
+      // 非活跃候选（仅为清零残留计数而复核）连续失败达到阈值：放弃并清掉可能过期的残留计数
+      st.abandoned = true;
+      setRunningSubagents(taskId, []);
+      return;
+    }
+    var delay = BRIDGE_BASE_BACKOFF_MS * Math.pow(2, Math.max(0, st.failures - 1));
+    if (delay > BRIDGE_MAX_BACKOFF_MS) delay = BRIDGE_MAX_BACKOFF_MS;
+    st.retryNotBefore = nowMs + delay;
+    scheduleFollowupAfterSettle();
+  }
+
+  function syncSidebarSubagents(tasks, queryFn) {
+    if (!Array.isArray(tasks) || typeof queryFn !== 'function') {
+      bridgeTasks = null;
+      bridgeQueryFn = null;
+      clearBridgeTimer();
+      return;
+    }
+    bridgeTasks = tasks;
+    bridgeQueryFn = queryFn;
+    if (!CONFIG.enabled) {
+      clearBridgeTimer();
+      return;
+    }
+    scheduleBridgeAt(bridgeEnv.now() + BRIDGE_DEBOUNCE_MS, bridgeEnv.now());
+  }
+
+  function disposeSidebarSubagents() {
+    clearBridgeTimer();
+    bridgeTasks = null;
+    bridgeQueryFn = null;
+  }
+
+  // 仅供离线测试注入受控时钟/定时器；生产代码不调用
+  function __setSubagentBridgeEnvForTest(env) {
+    disposeSidebarSubagents();
+    bridgeEnv = env && typeof env.now === 'function' && typeof env.setTimeout === 'function' && typeof env.clearTimeout === 'function'
+      ? env
+      : defaultBridgeEnv;
+  }
+
+  // ---------------------------------------------------------------------------
   // 任务运行状态点
   // ---------------------------------------------------------------------------
 
@@ -260,8 +704,85 @@
         var phase = activity.phase;
         if (phase === 'prewarming' || phase === 'running') return true;
       }
+      // 父路径继承 loading：主任务收工后仅剩子代理或后台 Bash/Workflow 在跑时，
+      // 项目行、分区标题行仍亮绿 spinner；当前任务行不走本函数，只亮金色角标。
+      if (getRunningSubtaskCount(task.taskId) > 0) return true;
     }
     return false;
+  }
+
+  // 运行中子任务角标：外圈金色圆弧旋转表示「正在运行」，中间数字正立不动显示实际数量。
+  // 结构为两个并列子节点：.zc-xp-subring（绝对定位铺底、CSS 类驱动旋转）+ .zc-xp-subnum
+  // （relative 居中层叠在圆环上、带轻微同色衬底保证数字可读、本身不旋转）。
+  // 动画放在 CSS 类里（非内联），与官方绿 spinner（animate-spin）行为对齐：
+  // 不受系统 prefers-reduced-motion 停转（Windows「窗口内的动画效果」关闭时会触发该媒体查询）。
+  // count 非正数 / 非有限数 / 总开关关闭时返回 null（React 不生成 DOM，不占 flex gap）。
+  function runningSubtaskBadge(jsx, count) {
+    if (!CONFIG.enabled) return null;
+    var render = typeof jsx === 'function' ? jsx : (jsx && typeof jsx.jsx === 'function' ? jsx.jsx : null);
+    if (!render) return null;
+    if (typeof count !== 'number' || !isFinite(count) || count <= 0) return null;
+    var value = Math.floor(count);
+    if (value <= 0) return null;
+    var color = (CONFIG.subagentBadge && CONFIG.subagentBadge.color)
+      ? CONFIG.subagentBadge.color
+      : 'var(--color-amber-400,#fbbf24)';
+    var ringColor = color.indexOf('var(') === 0 ? 'var(--color-amber-400,#fbbf24)' : color;
+    var trackColor = color.indexOf('var(') === 0 ? 'rgba(251,191,36,0.25)' : 'color-mix(in srgb,' + color + ' 25%,transparent)';
+    var bg = color.indexOf('var(') === 0 ? 'rgba(24,24,27,0.85)' : 'color-mix(in srgb,' + color + ' 14%,transparent)';
+
+    var ringProps = {
+      className: 'zc-xp-subring',
+      'aria-hidden': 'true',
+      style: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        boxSizing: 'border-box',
+        borderRadius: '50%',
+        border: '1.5px solid ' + trackColor,
+        borderTopColor: ringColor,
+      },
+    };
+    var numProps = {
+      className: 'zc-xp-subnum',
+      style: {
+        position: 'relative',
+        zIndex: 1,
+        boxSizing: 'border-box',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '0 1px',
+        borderRadius: '999px',
+        background: bg,
+        color: ringColor,
+        fontSize: '11px',
+        lineHeight: '12px',
+        fontWeight: '700',
+        fontVariantNumeric: 'tabular-nums',
+      },
+      children: value,
+    };
+    var callProps = {
+      className: 'zc-xp-subbadge',
+      'aria-hidden': 'true',
+      style: {
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: '0',
+        width: '20px',
+        height: '20px',
+        minWidth: '20px',
+      },
+      children: [render('span', ringProps), render('span', numProps)],
+    };
+    // 支持双参 jsx(type, props)（React jsx 接受第三参 key 可选，children 直接放 props.children 也能用）
+    return render('span', callProps);
   }
 
   // 完成待查看（未读蓝点，7px）：任务不在运行且带未读标记。未读判定与官方 hasUnread
@@ -336,7 +857,16 @@
       // 追加官方 .text-foreground 同款变量重置（--lucide-stroke:currentColor;
       // --lucide-filter:initial），svg 的 filter 回退 none、描边回 currentColor。
       'button:has(>[data-zcxp-conv-waiting]),button:has(>[data-zcxp-conv-done]),button:has(>[data-zcxp-conv-running]){color:var(--color-foreground,' + CONFIG.fallback.text + ');--lucide-stroke:currentColor;--lucide-filter:initial}',
+      // 运行中子任务角标：外圈圆弧旋转（.zc-xp-subring）、内数字正立不动（.zc-xp-subnum）
+      '@keyframes zc-xp-subspin{to{transform:rotate(360deg)}}',
+      '.zc-xp-subbadge{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:20px;height:20px;min-width:20px}',
+      '.zc-xp-subring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(251,191,36,0.25);border-top-color:var(--color-amber-400,#fbbf24);animation:zc-xp-subspin 1s linear infinite}',
+      '.zc-xp-subnum{position:relative;z-index:1;padding:0 1px;border-radius:999px;color:var(--color-amber-400,#fbbf24);font-size:11px;line-height:12px;font-weight:700;font-variant-numeric:tabular-nums}',
     ];
+    if (CONFIG.subagentBadge && CONFIG.subagentBadge.color) {
+      rules.push('.zc-xp-subring{border-color:color-mix(in srgb,' + CONFIG.subagentBadge.color + ' 25%,transparent);border-top-color:' + CONFIG.subagentBadge.color + '}');
+      rules.push('.zc-xp-subnum{color:' + CONFIG.subagentBadge.color + '}');
+    }
     if (CONFIG.runningDot.color) {
       // spinner 用 color（描边随 currentColor），旧版脉冲点用 background
       rules.push('.zc-xp-spin{color:' + CONFIG.runningDot.color + '}');
@@ -566,6 +1096,13 @@
         runningDotColor: CONFIG.runningDot.color || '(official success spinner)',
         doneDotColor: CONFIG.doneDot.color || '(official icon-blue)',
         waitingDotColor: CONFIG.waitingDot.color || '(official destructive)',
+        subagentBadgeColor: (CONFIG.subagentBadge && CONFIG.subagentBadge.color) || 'var(--color-amber-400,#fbbf24)',
+      },
+      runningSubagents: {
+        bridgeParents: bridgeSubMap.size,
+        capsuleParents: capsuleSubMap.size,
+        subscribers: subListeners.size,
+        subVersion: subVersion,
       },
     };
   }
@@ -585,6 +1122,16 @@
     isTaskListBusy: isTaskListBusy,
     isTaskListDone: isTaskListDone,
     isTaskListWaiting: isTaskListWaiting,
+    runningSubtaskBadge: runningSubtaskBadge,
+    fetchSidebarActivity: fetchSidebarActivity,
+    setRunningSubagents: setRunningSubagents,
+    setCapsuleSubagents: setCapsuleSubagents,
+    getRunningSubtaskCount: getRunningSubtaskCount,
+    subscribeRunningSubagents: subscribeRunningSubagents,
+    getRunningSubagentsVersion: getRunningSubagentsVersion,
+    syncSidebarSubagents: syncSidebarSubagents,
+    disposeSidebarSubagents: disposeSidebarSubagents,
+    __setSubagentBridgeEnvForTest: __setSubagentBridgeEnvForTest,
     diag: diag,
     reload: function () {
       currentOverrideRaw = applyOverrides();

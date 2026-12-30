@@ -1,7 +1,7 @@
 {
   "appVersion": "4.2.4",
   "patchFormat": 1,
-  "summary": "ZCode 4.2.4（build 2a504669），基于 4.2.3 适配，41 条编辑和 8 个注入文件。按本机 4.2.4 原始 app.asar 重定位 schema、样式、settings、OAuth、项目服务及 main 入口锚点。",
+  "summary": "ZCode 4.2.4（build 2a504669），基于 4.2.3 适配，44 条编辑和 8 个注入文件。按本机 4.2.4 原始 app.asar 重定位 schema、样式、settings、OAuth、项目服务及 main 入口锚点。",
   "addFiles": [
     {
       "from": "src/renderer/zc-remarks.js",
@@ -165,11 +165,11 @@
           "marker": "zcXpTasks:g.tasks.filter("
         },
         {
-          "note": "项目行同一作用域计算三态（4.2.4 build 2a504669，依据新版原文重定位）",
+          "note": "项目行同一作用域计算三态，并订阅子任务计数使子代理引起父级 loading 时重渲染（4.2.4 build 2a504669）",
           "find": "function({project:e,remoteHost:t,deviceLabel:n,hideDeviceName:r=!1,diagnostics:i,tasks:a,hasUnread:o=!1,onCreate:s,onOpenProjectDraft:c,onViewFiles:l,onEdit:u,onDelete:d,onPin:f,onSelect:p,refresh:m,availability:h=RMt,onRemoveEntry:g,onOpenDeviceSettings:_,onManageProjects:v,additionalActions:y=zMt,editable:b,isOpen:x,attributes:S,listeners:C,setActivatorNodeRef:w,dragEnabled:T}){",
-          "replace": "function({project:e,remoteHost:t,deviceLabel:n,hideDeviceName:r=!1,diagnostics:i,tasks:a,hasUnread:o=!1,onCreate:s,onOpenProjectDraft:c,onViewFiles:l,onEdit:u,onDelete:d,onPin:f,onSelect:p,refresh:m,availability:h=RMt,onRemoveEntry:g,onOpenDeviceSettings:_,onManageProjects:v,additionalActions:y=zMt,editable:b,isOpen:x,attributes:S,listeners:C,setActivatorNodeRef:w,dragEnabled:T,zcXpTasks}){let zcXpList=zcXpTasks??a,zcXpWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(zcXpList):!1,zcXpBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(zcXpList):!1,zcXpDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(zcXpList):!1;",
+          "replace": "function({project:e,remoteHost:t,deviceLabel:n,hideDeviceName:r=!1,diagnostics:i,tasks:a,hasUnread:o=!1,onCreate:s,onOpenProjectDraft:c,onViewFiles:l,onEdit:u,onDelete:d,onPin:f,onSelect:p,refresh:m,availability:h=RMt,onRemoveEntry:g,onOpenDeviceSettings:_,onManageProjects:v,additionalActions:y=zMt,editable:b,isOpen:x,attributes:S,listeners:C,setActivatorNodeRef:w,dragEnabled:T,zcXpTasks}){let zcXpProjSubVer=(0,Q.useSyncExternalStore)(window.__ZC_EXPAND__&&window.__ZC_EXPAND__.subscribeRunningSubagents?window.__ZC_EXPAND__.subscribeRunningSubagents:function(e){return function(){}},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0}),zcXpList=zcXpTasks??a,zcXpWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(zcXpList):!1,zcXpBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(zcXpList):!1,zcXpDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(zcXpList):!1;",
           "expect": 1,
-          "marker": "let zcXpList=zcXpTasks??a"
+          "marker": "zcXpProjSubVer=(0,Q.useSyncExternalStore)("
         },
         {
           "note": "项目行红等待 > 蓝未读 > 绿 spinner（4.2.4 build 2a504669，依据新版原文重定位）",
@@ -179,11 +179,11 @@
           "marker": "data-workspace-running-indicator\":`true`,className:`flex size-3.5"
         },
         {
-          "note": "任务/项目分区各聚合一组三态（4.2.4 build 2a504669，依据新版原文重定位）",
+          "note": "任务/项目分区各聚合一组三态，并订阅子任务计数使分区头 loading 随子任务更新（4.2.4 build 2a504669）",
           "find": "g=xM(e,{kind:`project`,projectId:null}).filter(e=>e.hostId===`local`&&!p.has(e.hostId));return(0,$.jsx)(CNt,{",
-          "replace": "g=xM(e,{kind:`project`,projectId:null}).filter(e=>e.hostId===`local`&&!p.has(e.hostId)),zcXpConvWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(g):!1,zcXpConvBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(g):!1,zcXpConvDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(g):!1,zcXpProjList=e.tasks.filter(e=>e.projectId!=null&&!e.archived),zcXpProjWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(zcXpProjList):!1,zcXpProjBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(zcXpProjList):!1,zcXpProjDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(zcXpProjList):!1;return(0,$.jsx)(CNt,{zcXpWait:zcXpConvWait,zcXpBusy:zcXpConvBusy,zcXpDone:zcXpConvDone,zcXpProjWait:zcXpProjWait,zcXpProjBusy:zcXpProjBusy,zcXpProjDone:zcXpProjDone,",
+          "replace": "g=xM(e,{kind:`project`,projectId:null}).filter(e=>e.hostId===`local`&&!p.has(e.hostId)),zcXpConvWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(g):!1,zcXpConvBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(g):!1,zcXpConvDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(g):!1,zcXpProjList=e.tasks.filter(e=>e.projectId!=null&&!e.archived),zcXpProjWait=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListWaiting(zcXpProjList):!1,zcXpProjBusy=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListBusy(zcXpProjList):!1,zcXpProjDone=window.__ZC_EXPAND__?window.__ZC_EXPAND__.isTaskListDone(zcXpProjList):!1,zcXpSecSubVer=(0,Q.useSyncExternalStore)(window.__ZC_EXPAND__&&window.__ZC_EXPAND__.subscribeRunningSubagents?window.__ZC_EXPAND__.subscribeRunningSubagents:function(e){return function(){}},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0});return(0,$.jsx)(CNt,{zcXpWait:zcXpConvWait,zcXpBusy:zcXpConvBusy,zcXpDone:zcXpConvDone,zcXpProjWait:zcXpProjWait,zcXpProjBusy:zcXpProjBusy,zcXpProjDone:zcXpProjDone,",
           "expect": 1,
-          "marker": "zcXpConvWait=window.__ZC_EXPAND__"
+          "marker": "zcXpSecSubVer=(0,Q.useSyncExternalStore)("
         },
         {
           "note": "分区容器接收三态参数（4.2.4 build 2a504669，依据新版原文重定位）",
@@ -221,11 +221,11 @@
           "marker": "!1&&e.key===`Escape`&&oe.current"
         },
         {
-          "note": "任务行状态叠加询问与运行优先级（4.2.4 build 2a504669，依据新版原文重定位）",
+          "note": "任务行状态叠加询问与运行优先级（自身图标不变），并读取本任务直接子代理数与子代理版本订阅（4.2.4 build 2a504669）",
           "find": "ue=(0,Q.useMemo)(()=>LEt(n,L),[n,L]),de=za(n),",
-          "replace": "ue=(0,Q.useMemo)(()=>LEt(n,L),[n,L]),zcXpStatus=z?`waiting`:(L?.phase===`prewarming`||L?.phase===`running`)?`loading`:ue,de=za(n),",
+          "replace": "ue=(0,Q.useMemo)(()=>LEt(n,L),[n,L]),zcXpRowSubVer=(0,Q.useSyncExternalStore)(window.__ZC_EXPAND__&&window.__ZC_EXPAND__.subscribeRunningSubagents?window.__ZC_EXPAND__.subscribeRunningSubagents:function(e){return function(){}},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0}),zcXpSubCount=window.__ZC_EXPAND__?window.__ZC_EXPAND__.getRunningSubtaskCount(n.taskId):0,zcXpStatus=z?`waiting`:(L?.phase===`prewarming`||L?.phase===`running`)?`loading`:ue,de=za(n),",
           "expect": 1,
-          "marker": "zcXpStatus=z?`waiting`:(L?.phase"
+          "marker": "zcXpRowSubVer=(0,Q.useSyncExternalStore)("
         },
         {
           "note": "任务行左侧只有 spinner 状态旋转（4.2.4 build 2a504669，依据新版原文重定位）",
@@ -242,18 +242,18 @@
           "marker": "data-waiting-indicator\":`true`,className:`size-[7px] rounded-full bg-destructive"
         },
         {
-          "note": "另一任务行组件叠加询问与运行优先级（4.2.4 build 2a504669，依据新版原文重定位）",
+          "note": "另一任务行组件叠加询问与运行优先级，并读取本任务直接子代理数与子代理版本订阅（4.2.4 build 2a504669）",
           "find": "L=j===`error`?`bg-destructive`:j===`unread`?`bg-sky-500 dark:bg-sky-400`:null,R=!_,",
-          "replace": "L=j===`error`?`bg-destructive`:j===`unread`?`bg-sky-500 dark:bg-sky-400`:null,zcXpStatus=E?`waiting`:(T?.phase===`prewarming`||T?.phase===`running`)?`loading`:j,R=!_,",
+          "replace": "L=j===`error`?`bg-destructive`:j===`unread`?`bg-sky-500 dark:bg-sky-400`:null,zcXpGrpSubVer=(0,Q.useSyncExternalStore)(window.__ZC_EXPAND__&&window.__ZC_EXPAND__.subscribeRunningSubagents?window.__ZC_EXPAND__.subscribeRunningSubagents:function(e){return function(){}},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0},window.__ZC_EXPAND__&&window.__ZC_EXPAND__.getRunningSubagentsVersion?window.__ZC_EXPAND__.getRunningSubagentsVersion:function(){return 0}),zcXpSubCount=window.__ZC_EXPAND__?window.__ZC_EXPAND__.getRunningSubtaskCount(e.taskId):0,zcXpStatus=E?`waiting`:(T?.phase===`prewarming`||T?.phase===`running`)?`loading`:j,R=!_,",
           "expect": 1,
-          "marker": "zcXpStatus=E?`waiting`:(T?.phase"
+          "marker": "zcXpGrpSubVer=(0,Q.useSyncExternalStore)("
         },
         {
-          "note": "另一任务行左侧：询问红 > 运行绿 spinner > 错误/未读点（4.2.4 build 2a504669，依据新版原文重定位）",
+          "note": "分组任务行左侧：询问红 > 运行绿 spinner > 错误/未读点，并并列显示紫色子任务角标（4.2.4 build 2a504669）",
           "find": "j===`loading`?(0,$.jsx)(Cl,{className:`size-3.5 animate-spin text-foreground-subtle`}):L?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4 shrink-0 items-center justify-center`,children:(0,$.jsx)(`span`,{className:Z(`size-1.5 rounded-full`,L)})}):null",
-          "replace": "zcXpStatus===`waiting`?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4 shrink-0 items-center justify-center`,children:(0,$.jsx)(`span`,{className:`size-[7px] rounded-full bg-destructive`})}):zcXpStatus===`loading`?(0,$.jsx)(Cl,{className:`size-3.5 animate-spin zc-xp-spin`,strokeWidth:3}):L?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4 shrink-0 items-center justify-center`,children:(0,$.jsx)(`span`,{className:Z(`size-[7px] rounded-full`,L)})}):null",
+          "replace": "zcXpStatus===`waiting`?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4 shrink-0 items-center justify-center`,children:(0,$.jsx)(`span`,{className:`size-[7px] rounded-full bg-destructive`})}):zcXpStatus===`loading`?(0,$.jsx)(Cl,{className:`size-3.5 animate-spin zc-xp-spin`,strokeWidth:3}):L?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4 shrink-0 items-center justify-center`,children:(0,$.jsx)(`span`,{className:Z(`size-[7px] rounded-full`,L)})}):null,window.__ZC_EXPAND__&&window.__ZC_EXPAND__.runningSubtaskBadge?window.__ZC_EXPAND__.runningSubtaskBadge($,zcXpSubCount):null",
           "expect": 2,
-          "marker": "zcXpStatus===`waiting`?(0,$.jsx)(`span`,{\"aria-hidden\":`true`,className:`flex size-4"
+          "marker": "runningSubtaskBadge($,zcXpSubCount):null"
         },
         {
           "note": "远程控制入口组件渲染期把当前工作区暴露给 zc-webremote（4.2.4 build 2a504669，依据新版原文重定位）",
@@ -261,6 +261,27 @@
           "replace": "function WBt({workspacePath:e,workspaceIdentity:t,remoteSessionId:n,initialTaskId:r,compact:i=!1,className:a}){(0,Q.useEffect)(()=>{try{window.__ZC_EXPAND_WEBREMOTE_WS__={workspacePath:e||\"\",workspaceIdentity:t||void 0,remoteSessionId:n||void 0,initialTaskId:r||void 0}}catch(zcXp){}return()=>{try{window.__ZC_EXPAND_WEBREMOTE_WS__&&window.__ZC_EXPAND_WEBREMOTE_WS__.workspacePath===(e||\"\")&&(window.__ZC_EXPAND_WEBREMOTE_WS__=void 0)}catch(zcXp){}}},[e,t,n,r]);return Ixt()?",
           "expect": 1,
           "marker": "window.__ZC_EXPAND_WEBREMOTE_WS__={workspacePath"
+        },
+        {
+          "note": "活动胶囊把剔除 workflow actor 后的实时运行子代理 ID 写入子任务角标 store（胶囊卸载传 null 释放认领，回退侧栏 bridge 值）",
+          "find": "v=b4t({...e,isOfficeMode:i,runningSubagents:(e.runningSubagents??A4t).filter(e=>!_.has(e.childSessionId))}),",
+          "replace": "v=b4t({...e,isOfficeMode:i,runningSubagents:(e.runningSubagents??A4t).filter(e=>!_.has(e.childSessionId))}),zcXpCapIds=[...v.runningBashWorks.map(zcXpW=>\"bash:\"+zcXpW.workId),...v.runningWorkflowRuns.map(zcXpW=>\"workflow:\"+zcXpW.runId),...v.runningSubagentWorks.map(zcXpW=>\"agent:\"+zcXpW.childSessionId)],zcXpCapKey=zcXpCapIds.slice().sort().join(\",\"),zcXpCapEff=(0,Q.useEffect)(function(){let zcXpE=window.__ZC_EXPAND__;if(!zcXpE||typeof zcXpE.setCapsuleSubagents!==\"function\")return;return zcXpE.setCapsuleSubagents(a,zcXpCapIds),function(){zcXpE.setCapsuleSubagents(a,null)}},[a,zcXpCapKey]),",
+          "expect": 1,
+          "marker": "zcXpCapEff=(0,Q.useEffect)("
+        },
+        {
+          "note": "侧栏根组件驱动只读 listSessionSubagents 兜底同步（覆盖胶囊未挂载的后台父会话；零订阅、防抖+并发上限+最小间隔在 zc-remarks.js；数据同步 effect 与卸载清理 effect 拆开，避免 g.tasks 高频变化重置防抖定时器饿死 bridge）",
+          "find": "{tree:g,pin:_}=Txt(t),v=Axt(r),",
+          "replace": "{tree:g,pin:_}=Txt(t),zcXpAgentSvc=kD().zcodeAgentService,zcXpBridgeEff=(0,Q.useEffect)(function(){let zcXpE=window.__ZC_EXPAND__;if(!zcXpE||typeof zcXpE.syncSidebarSubagents!==\"function\"||typeof zcXpE.fetchSidebarActivity!==\"function\"||!zcXpAgentSvc)return;zcXpE.syncSidebarSubagents(g.tasks,function(zcXpTask){return zcXpE.fetchSidebarActivity(zcXpAgentSvc,zcXpTask)})},[g.tasks,zcXpAgentSvc]),zcXpBridgeDisposeEff=(0,Q.useEffect)(function(){return function(){let zcXpE=window.__ZC_EXPAND__;if(zcXpE&&typeof zcXpE.disposeSidebarSubagents===\"function\")zcXpE.disposeSidebarSubagents()}},[]),v=Axt(r),",
+          "expect": 1,
+          "marker": "zcXpBridgeDisposeEff=(0,Q.useEffect)("
+        },
+        {
+          "note": "主任务行左状态框旁并列显示运行中直接子任务紫色圆圈角标（count=0 返回 null 不占布局；不随 spinner 旋转）",
+          "find": "children:Pe}):null]}),_===`timeline`?",
+          "replace": "children:Pe}):null]}),window.__ZC_EXPAND__&&window.__ZC_EXPAND__.runningSubtaskBadge?window.__ZC_EXPAND__.runningSubtaskBadge($.jsx,zcXpSubCount):null,_===`timeline`?",
+          "expect": 1,
+          "marker": "runningSubtaskBadge($.jsx,zcXpSubCount)"
         }
       ]
     },
